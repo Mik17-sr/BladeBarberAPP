@@ -88,22 +88,23 @@ def request_password_reset(body: dict, db: Session = Depends(get_db)):
     email = str(body.get("email", "")).strip().lower()
     if "@" not in email:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'Enter a valid email address.')
-    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
-    if user is None:
-        return {"message": 'If the email exists, reset instructions will be sent shortly.'}
     if not all((settings.smtp_host, settings.smtp_from)):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             'Password recovery is unavailable; configure SMTP_HOST and SMTP_FROM.',
         )
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    if user is None:
+        return {"message": 'If the email exists, reset instructions will be sent shortly.'}
     raw_token = make_reset_token()
+    reset_token_hash = hash_token(raw_token)
     reset = db.get(PasswordReset, email)
     if reset is None:
-        reset = PasswordReset(email=email, token_hash=hash_token(raw_token),
+        reset = PasswordReset(email=email, token_hash=reset_token_hash,
                               expires_at=utc_now() + timedelta(minutes=30))
         db.add(reset)
     else:
-        reset.token_hash = hash_token(raw_token)
+        reset.token_hash = reset_token_hash
         reset.expires_at = utc_now() + timedelta(minutes=30)
     db.commit()
     message = EmailMessage()
@@ -123,6 +124,11 @@ def request_password_reset(body: dict, db: Session = Depends(get_db)):
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as exc:
         db.rollback()
+        db.query(PasswordReset).filter_by(
+            email=email,
+            token_hash=reset_token_hash,
+        ).delete(synchronize_session=False)
+        db.commit()
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, 'The email could not be sent.') from exc
     return {"message": 'If the email exists, reset instructions will be sent shortly.'}
 

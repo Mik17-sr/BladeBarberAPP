@@ -1,16 +1,19 @@
+import smtplib
 from datetime import date, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url
-from app.core.security import hash_password
+from app.core.config import settings
+from app.core.security import hash_password, hash_token
 from app.infrastructure.models import (
     Administrator,
     Appointment,
     Barber,
     LunchBreak,
     Notification,
+    PasswordReset,
     Payment,
     Schedule,
     Service,
@@ -219,6 +222,137 @@ def test_register_login_role_protection_and_logout(client: TestClient):
     assert client.get("/notifications", headers=headers).json()["unread_count"] == 0
     assert client.post("/auth/logout", headers=headers).status_code == 200
     assert client.get("/client/dashboard", headers=headers).status_code == 401
+
+
+def test_password_reset_sends_token_and_revokes_existing_sessions(client: TestClient, monkeypatch):
+    old_token = register_and_login(client)
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.test")
+    monkeypatch.setattr(settings, "smtp_port", 587)
+    monkeypatch.setattr(settings, "smtp_username", "smtp-user")
+    monkeypatch.setattr(settings, "smtp_password", "smtp-password")
+    monkeypatch.setattr(settings, "smtp_from", "no-reply@example.test")
+    sent_messages = []
+
+    class SMTPStub:
+        def __init__(self, host, port, timeout):
+            assert (host, port, timeout) == ("smtp.example.test", 587, 10)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, username, password):
+            assert (username, password) == ("smtp-user", "smtp-password")
+
+        def send_message(self, message):
+            sent_messages.append(message)
+
+    monkeypatch.setattr("app.api.routes.auth.smtplib.SMTP", SMTPStub)
+    unknown = client.post("/auth/password/forgot", json={"email": "unknown@example.com"})
+    assert unknown.status_code == 200
+    assert not sent_messages
+    requested = client.post("/auth/password/forgot", json={"email": "client@example.com"})
+    assert requested.status_code == 200, requested.text
+    assert requested.json() == unknown.json()
+    assert len(sent_messages) == 1
+    assert sent_messages[0]["To"] == "client@example.com"
+    raw_token = sent_messages[0].get_content().split(
+        "One-time token (valid for 30 minutes): ", 1
+    )[1].splitlines()[0]
+
+    db = SessionLocal()
+    try:
+        reset = db.get(PasswordReset, "client@example.com")
+        assert reset is not None
+        assert reset.token_hash == hash_token(raw_token)
+    finally:
+        db.close()
+
+    reset_response = client.post("/auth/password/reset", json={
+        "email": "client@example.com",
+        "token": raw_token,
+        "password": "new-password123",
+        "password_confirmation": "new-password123",
+    })
+    assert reset_response.status_code == 200, reset_response.text
+    reused = client.post("/auth/password/reset", json={
+        "email": "client@example.com",
+        "token": raw_token,
+        "password": "another-password123",
+        "password_confirmation": "another-password123",
+    })
+    assert reused.status_code == 422
+    assert client.get(
+        "/client/dashboard",
+        headers={"Authorization": f"Bearer {old_token}"},
+    ).status_code == 401
+    assert client.post(
+        "/auth/login",
+        json={"username": "test_client", "password": "password123"},
+    ).status_code == 401
+    assert client.post(
+        "/auth/login",
+        json={"username": "test_client", "password": "new-password123"},
+    ).status_code == 200
+
+
+def test_failed_password_reset_email_removes_the_unsent_token(client: TestClient, monkeypatch):
+    register_and_login(client)
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.test")
+    monkeypatch.setattr(settings, "smtp_from", "no-reply@example.test")
+
+    class FailingSMTP:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def starttls(self):
+            pass
+
+        def send_message(self, message):
+            raise smtplib.SMTPException("simulated delivery failure")
+
+    monkeypatch.setattr("app.api.routes.auth.smtplib.SMTP", FailingSMTP)
+    response = client.post("/auth/password/forgot", json={"email": "client@example.com"})
+    assert response.status_code == 502
+    db = SessionLocal()
+    try:
+        assert db.get(PasswordReset, "client@example.com") is None
+    finally:
+        db.close()
+
+
+def test_password_reset_requires_smtp_without_exposing_account_existence(
+    client: TestClient, monkeypatch
+):
+    register_and_login(client)
+    monkeypatch.setattr(settings, "smtp_host", None)
+    monkeypatch.setattr(settings, "smtp_from", None)
+    unknown = client.post(
+        "/auth/password/forgot",
+        json={"email": "unknown@example.com"},
+    )
+    known = client.post(
+        "/auth/password/forgot",
+        json={"email": "client@example.com"},
+    )
+    assert unknown.status_code == known.status_code == 503
+    assert unknown.json() == known.json()
+    db = SessionLocal()
+    try:
+        assert db.query(PasswordReset).count() == 0
+    finally:
+        db.close()
 
 
 def test_client_can_book_and_cancel_appointment(client: TestClient):
