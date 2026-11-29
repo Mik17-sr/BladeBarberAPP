@@ -139,6 +139,7 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("POST", "/barber/queue/{id}/start"), ("POST", "/barber/queue/{id}/finish"),
         ("POST", "/barber/queue/{id}/cancel"), ("POST", "/barber/services"),
         ("PATCH", "/barber/appointments/{id}/reschedule"),
+        ("GET", "/barber/team"),
         ("POST", "/barber/lunch-blocks"), ("POST", "/barber/availability-notices"),
         ("GET", "/barber/history"),
     }
@@ -373,6 +374,12 @@ def test_barber_schedule_and_to_serve_include_rescheduled_appointments(client: T
             end_time=time(13),
             automatic=False,
         ))
+        db.add(Schedule(
+            barber_id=barber_id,
+            weekday=1,
+            start_time=time(9),
+            end_time=time(17),
+        ))
         today_appointment_id = appointment_today.appointment_id
         tomorrow_appointment_id = appointment_tomorrow.appointment_id
         db.commit()
@@ -388,6 +395,9 @@ def test_barber_schedule_and_to_serve_include_rescheduled_appointments(client: T
     assert schedule.status_code == 200, schedule.text
     assert schedule.json()["date_filter"] == tomorrow.isoformat()
     assert schedule.json()["today_lunch_block"]["date"] == tomorrow.isoformat()
+    assert schedule.json()["weekly_schedule"] == [
+        {"weekday": 1, "start_time": "09:00", "end_time": "17:00"}
+    ]
     assert [row["appointment_id"] for row in schedule.json()["appointments_to_serve"]] == [
         tomorrow_appointment_id
     ]
@@ -401,6 +411,69 @@ def test_barber_schedule_and_to_serve_include_rescheduled_appointments(client: T
     assert client.get("/client/dashboard", headers=barber_headers).status_code == 403
     assert client.get("/admin/dashboard", headers=barber_headers).status_code == 403
     assert client.get("/barber/dashboard").status_code == 401
+
+
+def test_barber_team_returns_active_barbers_and_real_completed_counts(client: TestClient):
+    client_token = register_and_login(client)
+    barber_id, barber_headers = create_barber_and_login(client, "team_barber")
+    colleague_id, _ = create_barber_and_login(client, "team_colleague")
+    db = SessionLocal()
+    try:
+        client_id = db.query(User).filter_by(username="test_client").one().user_id
+        barber = db.get(User, barber_id)
+        barber.specialty = "Classic cuts"
+        db.add_all([
+            Appointment(
+                appointment_date=date.today(),
+                appointment_time=time(10),
+                status="completed",
+                client_id=client_id,
+                barber_id=barber_id,
+            ),
+            Appointment(
+                appointment_date=date.today(),
+                appointment_time=time(11),
+                status="completed",
+                client_id=client_id,
+                barber_id=barber_id,
+            ),
+            Appointment(
+                appointment_date=date.today(),
+                appointment_time=time(12),
+                status="cancelled",
+                client_id=client_id,
+                barber_id=barber_id,
+            ),
+        ])
+        inactive_user = User(
+            name="Inactive Barber",
+            email="inactive_barber@example.com",
+            username="inactive_barber",
+            password_hash=hash_password("password123"),
+            role="barber",
+            is_active=False,
+        )
+        db.add(inactive_user)
+        db.flush()
+        db.add(Barber(barber_id=inactive_user.user_id))
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get("/barber/team", headers=barber_headers)
+    assert response.status_code == 200, response.text
+    barbers = response.json()["barbers"]
+    assert [row["name"] for row in barbers] == sorted(row["name"] for row in barbers)
+    assert {row["user_id"] for row in barbers} == {barber_id, colleague_id}
+    own_profile = next(row for row in barbers if row["user_id"] == barber_id)
+    assert own_profile["specialty"] == "Classic cuts"
+    assert own_profile["completed_appointments"] == 2
+    assert len(barbers) == 2
+    assert client.get(
+        "/barber/team",
+        headers={"Authorization": f"Bearer {client_token}"},
+    ).status_code == 403
+    assert client.get("/barber/team").status_code == 401
 
 
 def test_barber_can_complete_only_confirmed_appointments_once(client: TestClient):
