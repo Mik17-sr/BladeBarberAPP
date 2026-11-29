@@ -37,6 +37,26 @@ Las funcionalidades conectadas actualmente a la API son autenticacion (inicio de
 
 HTTP sin cifrar solo se habilita en el manifest de debug. No publiques credenciales ni secretos de API en el cliente Android.
 
+## Backend API
+
+El código FastAPI, Alembic y pytest está en [`backend/`](./backend/). La guía local, configuración y contrato detallado para Android están en [`backend/README.md`](./backend/README.md). La especificación OpenAPI servida por la API (`/openapi.json`) es la referencia completa para esquemas de entrada y salida.
+
+Para iniciar la API localmente, desde la raíz del repositorio:
+
+```powershell
+Set-Location backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+Copy-Item .env.example .env
+pip install -e ".[test]"
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Configura `DATABASE_URL` y `JWT_SECRET_KEY` solo en `backend/.env`. No uses credenciales del servidor en Android. Los endpoints protegidos requieren `Authorization: Bearer <access_token>`; las rutas de cliente, barbero y administración requieren su rol correspondiente. Las notificaciones son visibles únicamente para el usuario autenticado.
+
+La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas de las operaciones disponibles; no todas las pantallas Android están conectadas actualmente a estas rutas.
+
 ## Verificacion
 
 ```powershell
