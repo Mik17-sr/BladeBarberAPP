@@ -1,0 +1,123 @@
+# BladeBarber API
+
+FastAPI JSON API for the operations exposed by the Laravel application's `routes/web.php`. Routes, request fields, response fields, messages, and the physical database schema use English names. Spanish aliases are not accepted. The Laravel application is not modified.
+
+The API uses a separate database. SQLite is the default (`bladebarber.db`); schema changes are managed with Alembic. PostgreSQL on Supabase and MySQL are also supported through `DATABASE_URL`.
+
+```text
+# Supabase: use the Session Pooler URL from the dashboard and require SSL.
+postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=require
+
+# MySQL
+mysql+pymysql://username:password@localhost:3306/bladebarber_api
+```
+
+Install the matching database driver with `pip install -e ".[postgres]"` or `pip install -e ".[mysql]"`. `postgres://` and `postgresql://` URLs are normalized to Psycopg 3. Keep the connection string in the server's `.env`; never put database credentials in Android or source control. The API database does not import existing Laravel records.
+
+`alembic upgrade head` applies the English-schema migration to an existing API database. It renames tables and columns in place and translates supported stored enum values, preserving existing records. Keep the historical migration revisions unchanged.
+
+## Local setup
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+Copy-Item .env.example .env
+pip install -e ".[test]"
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
+
+For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_PORT` defaults to 587, while `SMTP_USERNAME` and `SMTP_PASSWORD` are optional but must be provided together to authenticate. Delivery uses STARTTLS. Keep provider credentials in `backend/.env`, never in Android or source control. With incomplete SMTP configuration, every syntactically valid recovery request returns `503`, regardless of whether the address exists.
+
+## Android authentication
+
+Register with `POST /auth/register`:
+
+```json
+{
+  "name": "Example Client",
+  "username": "example_client",
+  "email": "client@example.com",
+  "phone": "3001234567",
+  "password": "a-strong-password",
+  "password_confirmation": "a-strong-password"
+}
+```
+
+Sign in with `POST /auth/login` using `username` and `password`. The response contains `access_token`, `token_type`, `expires_at`, and the public user profile. Send the token on protected routes:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+Tokens are signed with JWT HS256, expire according to `ACCESS_TOKEN_MINUTES`, and can be revoked using `POST /auth/logout`. The `client`, `barber`, and `admin` roles protect their respective operations. Passwords are stored with PBKDF2-HMAC-SHA256.
+
+Password recovery uses `POST /auth/password/forgot` with `{"email":"client@example.com"}`. For an active registered address, the API emails a one-time token valid for 30 minutes. Unknown addresses receive the same generic response, without sending mail. Submit the email, token, new `password`, and `password_confirmation` to `POST /auth/password/reset`; a successful reset invalidates existing sessions. SMTP delivery failures return `502` and do not leave a usable reset token in the database. `GET /auth/password/reset/{token}` is informational; the reset is performed by the POST endpoint.
+
+## English route groups
+
+| Area | Methods and routes |
+|---|---|
+| Authentication | `GET, POST /auth/login`; `POST /auth/register`; `POST /auth/password/forgot`; `GET /auth/password/reset/{token}`; `POST /auth/password/reset`; `POST /auth/logout` |
+| Client | `GET /client/dashboard`; `GET /barbers/{barber_id}/availability`; `POST /appointments`; `GET, PUT /appointments/{appointment_id}/reschedule`; `GET /appointments/available-slots`; `PATCH /appointments/{appointment_id}/cancel`; `GET /appointments/occupied-slots` |
+| Queue, reviews, offers, loyalty | `POST /queue/join`; `DELETE /queue/leave`; `GET, POST /reviews/appointments/{appointment_id}`; `GET /barbers/{barber_id}/reviews`; `GET /promotions/active`; `GET /loyalty/me` |
+| Posts and notifications | `POST /posts`; `PUT, DELETE /posts/{id}`; `GET /notifications`; `PATCH /notifications/read-all`; `PATCH /notifications/{id}/read` |
+| Administration | `GET /admin/dashboard`; `PUT /admin/profile`, `/admin/password`, `/admin/schedules`, `/admin/barbershop`, `/admin/loyalty/configuration`; `POST /admin/barbers`, `/admin/services`, `/admin/queue/configuration`, `/admin/promotions`, `/admin/loyalty/{client_id}/redeem`, `/admin/inventory`, `/admin/inventory/{id}/stock-in`, `/admin/inventory/{id}/stock-out`, `/admin/inventory/{id}/adjust`, `/admin/expenses`, `/admin/commissions/configuration`, `/admin/commissions/calculate`; `PATCH /admin/barbers/{id}/status`, `/admin/barbershop/status`, `/admin/availability-notices/{id}/respond`, `/admin/promotions/{id}/status`; `POST /admin/queue/deactivate`; `GET /admin/barber-history`, `/admin/loyalty`, `/admin/reports`, `/admin/income`, `/admin/inventory`, `/admin/inventory/{id}/movements`, `/admin/expenses`, `/admin/commissions`; `PUT /admin/promotions/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`; `DELETE /admin/services/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`, `/admin/commissions/configuration/{id}` |
+| Barber | `GET /barber/dashboard`, `/barber/schedule`, `/barber/team`, `/barber/appointments/to-serve`, `/barber/queue`, `/barber/history`; `PUT /barber/profile`, `/barber/password`; `DELETE /barber/posts/{id}`, `/barber/appointments/{appointment_id}`; `PATCH /barber/appointments/{appointment_id}/status`, `/barber/appointments/{id}/reschedule`; `POST /barber/appointments/{id}/complete`, `/barber/queue/{id}/start`, `/barber/queue/{id}/finish`, `/barber/queue/{id}/cancel`, `/barber/services`, `/barber/lunch-blocks`, `/barber/availability-notices` |
+
+`/docs` and `/openapi.json` expose the complete machine-readable schema. Spanish route paths are not registered.
+
+## Contract for Android
+
+All paths below are relative to the API base URL. Send JSON unless the endpoint says otherwise. Authenticated requests use `Authorization: Bearer <access_token>`. A client token is accepted by client routes, a barber token by barber routes, and an admin token by admin routes. Shared post and notification routes accept any authenticated role. Accessing another role's protected route returns `403`; missing/invalid authentication returns `401`.
+
+### Barber
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /barber/dashboard` | None | `appointments_by_week`, `appointments_today`, `appointments_to_serve`, `appointments_today_count`, `availability_notices`, `services` |
+| `GET /barber/schedule` | Optional ISO dates `week_start`, `selected_date` | `appointments_by_week`, `appointments_for_day`, `appointments_today`, `appointments_to_serve`, `weekly_schedule` (weekday 1=Monday through 7=Sunday, with `start_time`/`end_time`), `week_start`, `week_end`, `date_filter`, `appointments_today_count`, `today_lunch_block`, `availability_notices`, `services` |
+| `GET /barber/team` | None | `barbers` array of active barbers with `user_id`, `name`, `specialty`, `photo`, and the actual `completed_appointments` count |
+| `PUT /barber/profile` | `name`, `email`, optional `phone`, `specialty`, `bio` | `message`, `user` |
+| `PUT /barber/password` | `current_password`, `password`, `password_confirmation` | `message`; the current bearer token is revoked |
+| `PATCH /barber/appointments/{appointment_id}/status` | `{"status":"pending\|confirmed\|cancelled"}` | `message`, `appointment` |
+| `DELETE /barber/appointments/{appointment_id}` | None | `message` |
+| `GET /barber/appointments/to-serve` | None | Appointment array for today in `confirmed` or `rescheduled` state |
+| `POST /barber/appointments/{id}/complete` | Optional `payment_method` (defaults to `Cash`), optional `redeem_benefit` boolean | `message`, `amount`; only confirmed/rescheduled appointments can be completed |
+| `PATCH /barber/appointments/{id}/reschedule` | `new_time` (ISO datetime), `reschedule_reason` | `message`, `appointment` |
+| `GET /barber/queue` | None | `queue`, `queue_entries`, `queue_count`, `queue_active` |
+| `POST /barber/queue/{id}/start` | None | `message`, `appointment`; the turn is assigned to the authenticated barber |
+| `POST /barber/queue/{id}/finish` | Required `payment_method` | `message`, `amount`; only the assigned barber can finish an in-service turn |
+| `POST /barber/queue/{id}/cancel` | None | `message`; only the assigned barber can cancel an assigned/in-service turn; any barber can cancel an unassigned waiting turn |
+| `POST /barber/services` | `name`, optional `description`, `price`, `duration_minutes` | `message`, `service` |
+| `POST /barber/lunch-blocks` | `date`, `start_time` (`12:00` or `13:00`) | `message`, `lunch_break` |
+| `POST /barber/availability-notices` | `date`, `type` (`no_show`, `advance_cancellation`, `other`), `reason`; optional `affected_time` | `message`, `availability_notice`; advance-cancellation notices cancel matching pending/confirmed appointments and notify affected clients |
+| `GET /barber/history` | Optional ISO `start_date`, `end_date`, `page` (1-based; 15 per page) | `data`, `page`, `per_page`, `total`, `stats` |
+| `DELETE /barber/posts/{id}` | None | `message`; only the post owner can delete it |
+
+Appointment objects include `appointment_id`, `appointment_date`, `appointment_time`, `status`, `client_id`, `client`, `barber_id`, `barber`, `services`, `total`, and `duration_minutes`.
+
+### Notifications
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /notifications` | None | `notifications` (up to 30 newest items with `id`, `user_id`, `type`, `message`, `read`, `created_at`), `unread_count` |
+| `PATCH /notifications/{id}/read` | None | `message`; only the owner can mark an item read (`404` for another user's ID) |
+| `PATCH /notifications/read-all` | None | `message`; marks the authenticated user's unread notifications as read |
+
+### Client, administration, and shared routes
+
+Client, administration, and shared routes are listed in the route table above. Their exact request/response fields, status codes, and validation rules are published by `/openapi.json` and the interactive `/docs`; use those definitions rather than guessing fields in the Android client.
+
+JSON request bodies and responses use English field names and values. Unknown fields (including former Spanish aliases) are rejected. Post images use `multipart/form-data` (`content`, optional `image`); JPEG, PNG, and WebP files up to 2 MiB are accepted.
+
+## Tests
+
+```powershell
+pytest
+```
+
+The test configuration overrides `DATABASE_URL` with a disposable SQLite database in the system temporary directory and removes it after the run. Tests do not use or alter the database configured in `.env`.
+Password recovery tests replace SMTP with a test double; they do not send real email.
