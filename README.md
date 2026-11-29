@@ -57,6 +57,8 @@ Configura `DATABASE_URL` y `JWT_SECRET_KEY` solo en `backend/.env`. No uses cred
 
 La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas de las operaciones disponibles; no todas las pantallas Android están conectadas actualmente a estas rutas.
 
+La API puede enviar recuperación de contraseña cuando `SMTP_HOST` y `SMTP_FROM` están configurados. Android actualmente solicita las instrucciones, pero aún no conecta el token recibido con `POST /auth/password/reset`; esa pantalla/acción sigue pendiente de integración. El detalle de SMTP, respuestas de error y contrato está en [`backend/README.md`](./backend/README.md).
+
 ## Verificacion
 
 ```powershell
