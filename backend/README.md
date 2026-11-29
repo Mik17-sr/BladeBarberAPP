@@ -29,7 +29,7 @@ uvicorn app.main:app --reload
 
 Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
 
-For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM`. If SMTP is not configured, the API reports an explicit error instead of pretending that an email was sent.
+For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_PORT` defaults to 587, while `SMTP_USERNAME` and `SMTP_PASSWORD` are optional but must be provided together to authenticate. Delivery uses STARTTLS. Keep provider credentials in `backend/.env`, never in Android or source control. With incomplete SMTP configuration, every syntactically valid recovery request returns `503`, regardless of whether the address exists.
 
 ## Android authentication
 
@@ -53,6 +53,8 @@ Authorization: Bearer <access_token>
 ```
 
 Tokens are signed with JWT HS256, expire according to `ACCESS_TOKEN_MINUTES`, and can be revoked using `POST /auth/logout`. The `client`, `barber`, and `admin` roles protect their respective operations. Passwords are stored with PBKDF2-HMAC-SHA256.
+
+Password recovery uses `POST /auth/password/forgot` with `{"email":"client@example.com"}`. For an active registered address, the API emails a one-time token valid for 30 minutes. Unknown addresses receive the same generic response, without sending mail. Submit the email, token, new `password`, and `password_confirmation` to `POST /auth/password/reset`; a successful reset invalidates existing sessions. SMTP delivery failures return `502` and do not leave a usable reset token in the database. `GET /auth/password/reset/{token}` is informational; the reset is performed by the POST endpoint.
 
 ## English route groups
 
@@ -118,3 +120,4 @@ pytest
 ```
 
 The test configuration overrides `DATABASE_URL` with a disposable SQLite database in the system temporary directory and removes it after the run. Tests do not use or alter the database configured in `.env`.
+Password recovery tests replace SMTP with a test double; they do not send real email.
