@@ -35,6 +35,7 @@ from app.infrastructure.models import (
     Payment,
     Post,
     AppointmentReschedule,
+    Schedule,
     Service,
     LoyaltyCard,
     User,
@@ -193,6 +194,9 @@ def agenda(
     selected_day = selected_date or today
     today_rows = _appointment_list(db, barber_id, selected_day, selected_day)
     appointments_week = _appointment_list(db, barber_id, selected_week_start, week_end)
+    weekly_schedule = db.scalars(
+        select(Schedule).where(Schedule.barber_id == barber_id).order_by(Schedule.weekday)
+    ).all()
     lunch = db.scalar(select(LunchBreak).where(
         LunchBreak.barber_id == barber_id, LunchBreak.date == selected_day
     ))
@@ -202,11 +206,57 @@ def agenda(
     return {
         'appointments_by_week': appointments_week, 'appointments_for_day': today_rows, 'appointments_today': today_rows,
         'appointments_to_serve': [row for row in today_rows if row['status'] in ('confirmed', 'rescheduled')],
+        'weekly_schedule': [
+            {
+                'weekday': row.weekday,
+                'start_time': row.start_time.strftime("%H:%M"),
+                'end_time': row.end_time.strftime("%H:%M"),
+            }
+            for row in weekly_schedule
+        ],
         'week_start': selected_week_start.isoformat(), 'week_end': week_end.isoformat(),
         'date_filter': selected_day.isoformat(), 'appointments_today_count': len(today_rows),
         'today_lunch_block': serialize_model(lunch) if lunch else None,
         'availability_notices': [serialize_model(row) for row in notices],
         'services': [service_payload(row) for row in db.scalars(select(Service)).all()],
+    }
+
+
+@prefixed.get("/team")
+def barber_team(db: Session = Depends(get_db), user: User = Depends(barber_user)):
+    _barber_id(db, user)
+    completed_appointments = (
+        select(func.count(Appointment.appointment_id))
+        .where(
+            Appointment.barber_id == User.user_id,
+            Appointment.status == 'completed',
+        )
+        .correlate(User)
+        .scalar_subquery()
+    )
+    rows = db.execute(
+        select(
+            User.user_id,
+            User.name,
+            User.specialty,
+            User.photo,
+            completed_appointments.label("completed_appointments"),
+        )
+        .join(Barber, Barber.barber_id == User.user_id)
+        .where(User.is_active.is_(True))
+        .order_by(User.name)
+    ).all()
+    return {
+        "barbers": [
+            {
+                "user_id": row.user_id,
+                "name": row.name,
+                "specialty": row.specialty,
+                "photo": row.photo,
+                "completed_appointments": row.completed_appointments,
+            }
+            for row in rows
+        ]
     }
 
 
