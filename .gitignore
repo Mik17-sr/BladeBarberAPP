@@ -13,3 +13,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local FastAPI environment, databases, runtime files, and test artifacts
+/backend/.env
+/backend/.venv/
+/backend/**/__pycache__/
+/backend/.pytest_cache/
+/backend/*.egg-info/
+/backend/*.db
+/backend/*.db-shm
+/backend/*.db-wal
+/backend/storage/
