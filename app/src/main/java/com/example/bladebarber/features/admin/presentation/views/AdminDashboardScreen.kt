@@ -38,6 +38,22 @@ fun AdminDashboardScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var currentSection by remember { mutableStateOf<AdminSection>(AdminSection.Welcome) }
+    var adminProfile by remember { mutableStateOf<Map<*, *>?>(null) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(adminApi, currentSection) {
+        profileError = null
+        if (adminApi == null) {
+            adminProfile = null
+        } else {
+            try {
+                adminProfile = adminApi.profile()
+            } catch (exception: Exception) {
+                adminProfile = null
+                profileError = exception.message ?: "No se pudo cargar el perfil del administrador."
+            }
+        }
+    }
 
     val sections = listOf(
         AdminSection.Welcome,
@@ -140,6 +156,9 @@ fun AdminDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        val user = adminProfile?.get("user") as? Map<*, *>
+                        val adminName = user?.get("name")?.toString()
+                            ?: stringResource(R.string.administrator)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
@@ -147,12 +166,12 @@ fun AdminDashboardScreen(
                                     .background(BladeGold, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("A", color = Color.Black, fontWeight = FontWeight.Bold)
+                                Text(adminName.firstOrNull()?.uppercase() ?: "A", color = Color.Black, fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(stringResource(R.string.administrator), color = BladeTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("admin@bladebarber.com", color = BladeTextSecondary, fontSize = 11.sp)
+                                Text(adminName, color = BladeTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(user?.get("email")?.toString() ?: profileError ?: "—", color = BladeTextSecondary, fontSize = 11.sp)
                             }
                         }
                         IconButton(onClick = onLogout) {

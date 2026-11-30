@@ -220,7 +220,7 @@ fun AdminWorkflowPanel(
                 Button(
                     enabled = !busy,
                     onClick = {
-                        perform {
+                        perform(onSuccess = { onNavigate(AdminSection.ProfileView) }) {
                             adminApi.updateProfile(
                                 mapOf("name" to name, "username" to username, "email" to email, "phone" to phone)
                             )

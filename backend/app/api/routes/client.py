@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
+<<<<<<< HEAD
 from app.api.schemas import (
     AppointmentInput,
     PasswordChangeInput,
@@ -14,6 +15,9 @@ from app.api.schemas import (
     RescheduleInput,
     ReviewInput,
 )
+=======
+from app.api.schemas import AppointmentInput, QueueInput, RescheduleInput, ReviewInput
+>>>>>>> main
 from app.application.common import (
     appointment_payload,
     create_notification,
@@ -24,10 +28,15 @@ from app.application.common import (
     services_for_appointment,
     time_overlaps,
 )
+<<<<<<< HEAD
 from app.core.security import hash_password, verify_password
 from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
     ApiToken,
+=======
+from app.infrastructure.database import get_db, utc_now
+from app.infrastructure.models import (
+>>>>>>> main
     Barber,
     LunchBreak,
     Appointment,
@@ -74,6 +83,7 @@ def _duration(db: Session, appointment: Appointment) -> int:
     return sum(s.duration_minutes for s in services_for_appointment(db, appointment.appointment_id)) or 30
 
 
+<<<<<<< HEAD
 @router.get("/client/profile")
 def client_profile(user: User = Depends(client_user)):
     return {"user": public_user(user)}
@@ -118,6 +128,8 @@ def update_client_password(
     return {"message": 'Password updated. Sign in again.'}
 
 
+=======
+>>>>>>> main
 @router.get("/client/dashboard")
 def client_dashboard(
     db: Session = Depends(get_db), user: User = Depends(client_user)
@@ -156,6 +168,7 @@ def client_dashboard(
     }
 
 
+<<<<<<< HEAD
 @router.get("/queue/me")
 def my_queue_entry(
     db: Session = Depends(get_db),
@@ -190,6 +203,8 @@ def my_queue_entry(
     }
 
 
+=======
+>>>>>>> main
 @router.get("/barbers/{barber_id}/availability")
 def barber_availability(
     barber_id: int, db: Session = Depends(get_db), _: User = Depends(client_user)

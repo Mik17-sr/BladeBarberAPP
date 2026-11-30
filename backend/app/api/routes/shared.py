@@ -17,6 +17,7 @@ MAX_IMAGE_BYTES = 2 * 1024 * 1024
 ALLOWED_IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
+<<<<<<< HEAD
 @router.get("/posts")
 def list_posts(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     rows = db.scalars(select(Post).order_by(Post.date.desc(), Post.post_id.desc())).all()
@@ -40,6 +41,8 @@ def list_posts(db: Session = Depends(get_db), _: User = Depends(get_current_user
     ]
 
 
+=======
+>>>>>>> main
 @router.post("/posts", status_code=status.HTTP_201_CREATED)
 async def create_post(
     content: str = Form(..., min_length=1),

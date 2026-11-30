@@ -47,6 +47,30 @@ fun ClientDashboardScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var currentPanel by remember { mutableStateOf("welcome") }
+    var queuePosition by remember { mutableStateOf<Int?>(null) }
+    var unreadNotifications by remember { mutableStateOf<Int?>(null) }
+    var badgeError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(clientApi, sharedApi, currentPanel) {
+        badgeError = null
+        try {
+            val queue = clientApi.myQueueEntry()
+            val entry = queue["entry"] as? Map<*, *>
+            queuePosition = if (queue["active"] == true) {
+                (entry?.get("position") as? Number)?.toInt()
+            } else {
+                null
+            }
+        } catch (exception: Exception) {
+            badgeError = exception.message ?: "No se pudo actualizar el estado de la fila."
+        }
+
+        try {
+            unreadNotifications = (sharedApi.notifications()["unread_count"] as? Number)?.toInt()
+        } catch (exception: Exception) {
+            badgeError = exception.message ?: "No se pudo actualizar el contador de notificaciones."
+        }
+    }
 
     val navSections = listOf(
         NavSection(R.string.nav_main, listOf(
@@ -59,8 +83,18 @@ fun ClientDashboardScreen(
         )),
         NavSection(R.string.nav_barbershop, listOf(
             NavItem("agenda", R.string.nav_book_appointment, Icons.Default.DateRange),
-            NavItem("mis-citas", R.string.nav_my_appointments, Icons.AutoMirrored.Filled.List, badge = "2"),
-            NavItem("fila", R.string.nav_queue, Icons.Default.Person, badge = "3"),
+            NavItem(
+                "mis-citas",
+                R.string.nav_my_appointments,
+                Icons.AutoMirrored.Filled.List,
+                badge = dashboardState.summary?.upcomingAppointments?.takeIf { it > 0 }?.toString()
+            ),
+            NavItem(
+                "fila",
+                R.string.nav_queue,
+                Icons.Default.Person,
+                badge = queuePosition?.takeIf { it > 0 }?.toString()
+            ),
             NavItem("barberos", R.string.nav_our_barbers, Icons.Default.Face)
         )),
         NavSection(R.string.nav_community, listOf(
@@ -70,7 +104,12 @@ fun ClientDashboardScreen(
         NavSection(R.string.nav_offers_benefits, listOf(
             NavItem("promociones", R.string.nav_promotions, Icons.Default.Star),
             NavItem("fidelidad", R.string.nav_my_loyalty_card, Icons.Default.ThumbUp),
-            NavItem("notificaciones", R.string.nav_notifications, Icons.Default.Notifications, badge = "!")
+            NavItem(
+                "notificaciones",
+                R.string.nav_notifications,
+                Icons.Default.Notifications,
+                badge = unreadNotifications?.takeIf { it > 0 }?.toString()
+            )
         ))
     )
 
@@ -201,6 +240,9 @@ fun ClientDashboardScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 dashboardState.errorMessage?.let { message ->
+                    DashboardErrorBanner(message)
+                }
+                badgeError?.let { message ->
                     DashboardErrorBanner(message)
                 }
                 dashboardState.summary?.let { summary ->
