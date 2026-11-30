@@ -24,6 +24,7 @@ data class ServiceDto(
 data class BarberDto(
     @SerializedName("barber_id")
     val id: Int,
+    @SerializedName("username")
     val user: PublicUserDto
 )
 

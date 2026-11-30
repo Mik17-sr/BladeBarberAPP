@@ -16,14 +16,17 @@ import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.datasources.remote.ClientRemoteDataSource
 import com.example.bladebarber.features.client.data.repositories.ClientRepositoryImpl
 import com.example.bladebarber.features.client.domain.usecases.GetClientDashboardUseCase
+import com.example.bladebarber.features.admin.data.datasources.remote.AdminApi
+import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
+import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 
 class AppContainer(context: Context) {
     val tokenStore: TokenStore = EncryptedTokenStore(context)
     private val retrofit = RetrofitFactory.create(tokenStore)
     private val authRemoteDataSource = AuthRemoteDataSource(retrofit.create(AuthApi::class.java))
     val authRepository: AuthRepository = AuthRepositoryImpl(authRemoteDataSource, tokenStore)
-    private val clientRemoteDataSource =
-        ClientRemoteDataSource(retrofit.create(ClientApi::class.java))
+    val clientApi: ClientApi = retrofit.create(ClientApi::class.java)
+    private val clientRemoteDataSource = ClientRemoteDataSource(clientApi)
     private val clientRepository = ClientRepositoryImpl(clientRemoteDataSource)
 
     val loginUseCase = LoginUseCase(authRepository)
@@ -31,4 +34,7 @@ class AppContainer(context: Context) {
     val requestPasswordResetUseCase = RequestPasswordResetUseCase(authRepository)
     val logoutUseCase = LogoutUseCase(authRepository)
     val getClientDashboardUseCase = GetClientDashboardUseCase(clientRepository)
+    val adminApi = retrofit.create(AdminApi::class.java)
+    val barberApi = retrofit.create(BarberApi::class.java)
+    val sharedApi = retrofit.create(SharedApi::class.java)
 }

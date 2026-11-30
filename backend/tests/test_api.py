@@ -95,7 +95,13 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("POST", "/auth/register"), ("POST", "/auth/password/forgot"),
         ("GET", "/auth/password/reset/{token}"), ("POST", "/auth/password/reset"),
         ("POST", "/auth/logout"),
+<<<<<<< HEAD
+        ("GET", "/client/dashboard"), ("GET", "/client/profile"),
+        ("PUT", "/client/profile"), ("PUT", "/client/password"),
+        ("GET", "/queue/me"), ("GET", "/barbers/{barber_id}/availability"),
+=======
         ("GET", "/client/dashboard"), ("GET", "/barbers/{barber_id}/availability"),
+>>>>>>> main
         ("POST", "/appointments"),
         ("GET", "/appointments/{appointment_id}/reschedule"),
         ("PUT", "/appointments/{appointment_id}/reschedule"),
@@ -107,6 +113,20 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("GET", "/barbers/{barber_id}/reviews"),
         ("GET", "/appointments/occupied-slots"), ("GET", "/promotions/active"),
         ("GET", "/loyalty/me"),
+<<<<<<< HEAD
+        ("GET", "/posts"), ("POST", "/posts"),
+        ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
+        ("GET", "/notifications"), ("PATCH", "/notifications/read-all"),
+        ("PATCH", "/notifications/{id}/read"),
+        ("GET", "/admin/profile"), ("PUT", "/admin/profile"), ("PUT", "/admin/password"),
+        ("POST", "/admin/barbers"), ("PATCH", "/admin/barbers/{id}/status"),
+        ("GET", "/admin/schedules/{barber_id}"), ("PUT", "/admin/schedules"),
+        ("PATCH", "/admin/barbershop/status"),
+        ("PUT", "/admin/barbershop"), ("POST", "/admin/services"),
+        ("DELETE", "/admin/services/{id}"), ("GET", "/admin/dashboard"),
+        ("GET", "/admin/availability-notices"),
+        ("GET", "/admin/queue/configuration"),
+=======
         ("POST", "/posts"), ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
         ("GET", "/notifications"), ("PATCH", "/notifications/read-all"),
         ("PATCH", "/notifications/{id}/read"),
@@ -115,6 +135,7 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("PUT", "/admin/schedules"), ("PATCH", "/admin/barbershop/status"),
         ("PUT", "/admin/barbershop"), ("POST", "/admin/services"),
         ("DELETE", "/admin/services/{id}"), ("GET", "/admin/dashboard"),
+>>>>>>> main
         ("POST", "/admin/queue/configuration"), ("POST", "/admin/queue/deactivate"),
         ("PATCH", "/admin/availability-notices/{id}/respond"),
         ("POST", "/admin/promotions"), ("PUT", "/admin/promotions/{id}"),
@@ -129,11 +150,21 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("GET", "/admin/inventory/{id}/movements"),
         ("GET", "/admin/expenses"), ("POST", "/admin/expenses"),
         ("PUT", "/admin/expenses/{id}"), ("DELETE", "/admin/expenses/{id}"),
+<<<<<<< HEAD
+        ("GET", "/admin/commissions"), ("GET", "/admin/commissions/configuration"),
+        ("POST", "/admin/commissions/configuration"),
+        ("DELETE", "/admin/commissions/configuration/{id}"),
+        ("POST", "/admin/commissions/calculate"),
+        ("GET", "/barber/dashboard"), ("PUT", "/barber/profile"),
+        ("GET", "/barber/profile"), ("PUT", "/barber/password"),
+        ("DELETE", "/barber/posts/{id}"), ("GET", "/barber/shop"),
+=======
         ("GET", "/admin/commissions"), ("POST", "/admin/commissions/configuration"),
         ("DELETE", "/admin/commissions/configuration/{id}"),
         ("POST", "/admin/commissions/calculate"),
         ("GET", "/barber/dashboard"), ("PUT", "/barber/profile"),
         ("PUT", "/barber/password"), ("DELETE", "/barber/posts/{id}"),
+>>>>>>> main
         ("GET", "/barber/schedule"),
         ("PATCH", "/barber/appointments/{appointment_id}/status"),
         ("DELETE", "/barber/appointments/{appointment_id}"),
@@ -161,6 +192,58 @@ def test_routes_are_english_and_complete(client: TestClient):
     assert {"appointment_date", "barber_id", "appointment_id"} <= slot_parameters
 
 
+<<<<<<< HEAD
+def test_client_profile_update_and_password_change_revoke_session(client: TestClient):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    profile = client.get("/client/profile", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json()["user"]["username"] == "test_client"
+
+    updated = client.put(
+        "/client/profile",
+        headers=headers,
+        json={
+            "name": "Updated Client",
+            "username": "updated_client",
+            "email": "updated@example.com",
+            "phone": "3007654321",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["user"]["name"] == "Updated Client"
+
+    changed = client.put(
+        "/client/password",
+        headers=headers,
+        json={
+            "current_password": "password123",
+            "password": "new-password123",
+            "password_confirmation": "new-password123",
+        },
+    )
+    assert changed.status_code == 200
+    assert client.get("/client/profile", headers=headers).status_code == 401
+    login = client.post(
+        "/auth/login",
+        json={"username": "updated_client", "password": "new-password123"},
+    )
+    assert login.status_code == 200
+
+
+def test_client_queue_status_is_empty_before_joining(client: TestClient):
+    token = register_and_login(client)
+    response = client.get(
+        "/queue/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"active": False, "entry": None}
+
+
+=======
+>>>>>>> main
 def test_english_routes_accept_english_fields_and_return_english_fields(client: TestClient):
     invalid = client.post("/auth/register", json={
         "name": "English Client",

@@ -15,7 +15,7 @@ app/src/main/java/com/example/bladebarber/
 └── main/                  # Application y navegacion raiz
 ```
 
-Las funcionalidades conectadas actualmente a la API son autenticacion (inicio de sesion, registro, cierre de sesion y solicitud de restablecimiento) y `GET /client/dashboard`. Las pantallas de administracion y barbero siguen siendo interfaces de demostracion.
+Las pantallas de cliente, barbero y administración consumen la API FastAPI. Incluyen autenticación y perfil, citas y disponibilidad, fila, servicios, horarios, avisos, publicaciones, notificaciones, promociones, fidelidad, reportes, inventario, egresos y comisiones. Las acciones disponibles dependen del rol autenticado y sus permisos en el servidor.
 
 ## API y autenticacion
 
@@ -55,9 +55,15 @@ uvicorn app.main:app --reload
 
 Configura `DATABASE_URL` y `JWT_SECRET_KEY` solo en `backend/.env`. No uses credenciales del servidor en Android. Los endpoints protegidos requieren `Authorization: Bearer <access_token>`; las rutas de cliente, barbero y administración requieren su rol correspondiente. Las notificaciones son visibles únicamente para el usuario autenticado.
 
+<<<<<<< HEAD
+La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas. En desarrollo, ejecuta la API en el puerto 8000 para que el emulador Android acceda a ella mediante `http://10.0.2.2:8000/`.
+
+La recuperación de contraseña solicita el correo y permite enviar el token recibido junto con la nueva contraseña. Requiere `SMTP_HOST` y `SMTP_FROM` configurados en el servidor; si SMTP no está disponible, la app muestra el error de la API. El detalle de SMTP, respuestas de error y contrato está en [`backend/README.md`](./backend/README.md).
+=======
 La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas de las operaciones disponibles; no todas las pantallas Android están conectadas actualmente a estas rutas.
 
 La API puede enviar recuperación de contraseña cuando `SMTP_HOST` y `SMTP_FROM` están configurados. Android actualmente solicita las instrucciones, pero aún no conecta el token recibido con `POST /auth/password/reset`; esa pantalla/acción sigue pendiente de integración. El detalle de SMTP, respuestas de error y contrato está en [`backend/README.md`](./backend/README.md).
+>>>>>>> main
 
 ## Verificacion
 
@@ -65,3 +71,20 @@ La API puede enviar recuperación de contraseña cuando `SMTP_HOST` y `SMTP_FROM
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat assembleDebug
 ```
+
+## Inicio local para desarrollo
+
+Desde `backend/`, crea el entorno e instala dependencias una sola vez:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[test]"
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+`python -m app.seed` crea datos locales de demostración de forma idempotente. Las cuentas son `admin`, `barber` y `client`, todas con contraseña `BladeDemo2026!`; define `BLADEBARBER_DEV_PASSWORD` antes del seed para cambiarla. No uses esta clave en producción. La API usa SQLite local y queda en `http://localhost:8000`; el emulador Android usa `http://10.0.2.2:8000/`. Para un teléfono en la misma red, compila con `-PbladebarberApiBaseUrl=http://<IP-del-PC>:8000/`.
+
+El daemon Gradle usa Java 22 (`gradle/gradle-daemon-jvm.properties`), disponible en el entorno de desarrollo actual.

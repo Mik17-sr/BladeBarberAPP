@@ -13,5 +13,6 @@ interface AuthRepository {
         passwordConfirmation: String
     )
     suspend fun requestPasswordReset(email: String): String
+    suspend fun resetPassword(email: String, token: String, password: String): String
     suspend fun logout()
 }

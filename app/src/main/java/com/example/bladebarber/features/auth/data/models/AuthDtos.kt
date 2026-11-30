@@ -19,6 +19,13 @@ data class RegisterRequestDto(
 
 data class PasswordResetRequestDto(val email: String)
 
+data class PasswordResetSubmitDto(
+    val email: String,
+    val token: String,
+    val password: String,
+    @SerializedName("password_confirmation") val passwordConfirmation: String
+)
+
 data class AuthResponseDto(
     @SerializedName("access_token")
     val accessToken: String,

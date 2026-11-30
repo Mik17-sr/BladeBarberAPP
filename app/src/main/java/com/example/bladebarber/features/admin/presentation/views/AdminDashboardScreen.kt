@@ -24,16 +24,36 @@ import com.example.bladebarber.features.auth.presentation.views.BladeLogo
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.main.LanguageSelector
+import com.example.bladebarber.features.admin.data.datasources.remote.AdminApi
+import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    adminApi: AdminApi? = null,
+    sharedApi: SharedApi? = null
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var currentSection by remember { mutableStateOf<AdminSection>(AdminSection.Welcome) }
+    var adminProfile by remember { mutableStateOf<Map<*, *>?>(null) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(adminApi, currentSection) {
+        profileError = null
+        if (adminApi == null) {
+            adminProfile = null
+        } else {
+            try {
+                adminProfile = adminApi.profile()
+            } catch (exception: Exception) {
+                adminProfile = null
+                profileError = exception.message ?: "No se pudo cargar el perfil del administrador."
+            }
+        }
+    }
 
     val sections = listOf(
         AdminSection.Welcome,
@@ -136,6 +156,9 @@ fun AdminDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        val user = adminProfile?.get("user") as? Map<*, *>
+                        val adminName = user?.get("name")?.toString()
+                            ?: stringResource(R.string.administrator)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
@@ -143,12 +166,12 @@ fun AdminDashboardScreen(
                                     .background(BladeGold, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("A", color = Color.Black, fontWeight = FontWeight.Bold)
+                                Text(adminName.firstOrNull()?.uppercase() ?: "A", color = Color.Black, fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(stringResource(R.string.administrator), color = BladeTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("admin@bladebarber.com", color = BladeTextSecondary, fontSize = 11.sp)
+                                Text(adminName, color = BladeTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(user?.get("email")?.toString() ?: profileError ?: "—", color = BladeTextSecondary, fontSize = 11.sp)
                             }
                         }
                         IconButton(onClick = onLogout) {
@@ -191,34 +214,42 @@ fun AdminDashboardScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (currentSection) {
-                    AdminSection.Welcome -> WelcomePanel(onNavigate = { sec -> currentSection = sec })
-                    AdminSection.ProfileView -> ProfileViewPanel()
-                    AdminSection.ProfileEdit -> ProfileEditPanel()
-                    AdminSection.ChangePass -> ChangePasswordPanel()
-                    AdminSection.PostsWall -> PostsWallPanel(onNewPost = { currentSection = AdminSection.PostCreate })
-                    AdminSection.PostCreate -> PostCreatePanel(onDone = { currentSection = AdminSection.PostsWall })
-                    AdminSection.BarbersList -> BarbersListPanel(onAddBarber = { currentSection = AdminSection.BarberRegister })
-                    AdminSection.NovedadesAdmin -> NovedadesAdminPanel()
-                    AdminSection.BarberRegister -> BarberRegisterPanel(onDone = { currentSection = AdminSection.BarbersList })
-                    AdminSection.Agenda -> AgendaPanel()
-                    AdminSection.Schedule -> SchedulePanel()
-                    AdminSection.Barberia -> BarberiaPanel()
-                    AdminSection.ServiceRegister -> ServiceRegisterPanel(onDone = { currentSection = AdminSection.ServicesList })
-                    AdminSection.ServicesList -> ServicesListPanel(onAddService = { currentSection = AdminSection.ServiceRegister })
-                    AdminSection.FilaConfig -> FilaConfigPanel()
-                    AdminSection.Promociones -> PromocionesPanel()
-                    AdminSection.HistorialBarberos -> HistorialBarberosPanel()
-                    AdminSection.FidelidadConfig -> FidelidadConfigPanel()
-                    AdminSection.Notificaciones -> NotificacionesPanel()
-                    AdminSection.Comisiones -> ComisionesPanel()
-                    AdminSection.Reportes -> ReportesPanel()
-                    AdminSection.Ingresos -> IngresosPanel()
-                    AdminSection.InventarioEgresos -> InventarioEgresosPanel()
-                }
+                AdminWorkflowPanel(
+                    section = adminSectionKey(currentSection),
+                    adminApi = adminApi,
+                    sharedApi = sharedApi,
+                    onNavigate = { currentSection = it },
+                    onPasswordChanged = onLogout
+                )
             }
         }
     }
+}
+
+private fun adminSectionKey(section: AdminSection): String = when (section) {
+    AdminSection.Welcome -> "Welcome"
+    AdminSection.ProfileView -> "ProfileView"
+    AdminSection.ProfileEdit -> "ProfileEdit"
+    AdminSection.ChangePass -> "ChangePass"
+    AdminSection.PostsWall -> "PostsWall"
+    AdminSection.PostCreate -> "PostCreate"
+    AdminSection.BarbersList -> "BarbersList"
+    AdminSection.NovedadesAdmin -> "NovedadesAdmin"
+    AdminSection.BarberRegister -> "BarberRegister"
+    AdminSection.Agenda -> "Agenda"
+    AdminSection.Schedule -> "Schedule"
+    AdminSection.Barberia -> "Barberia"
+    AdminSection.ServiceRegister -> "ServiceRegister"
+    AdminSection.ServicesList -> "ServicesList"
+    AdminSection.FilaConfig -> "FilaConfig"
+    AdminSection.Promociones -> "Promociones"
+    AdminSection.HistorialBarberos -> "HistorialBarberos"
+    AdminSection.FidelidadConfig -> "FidelidadConfig"
+    AdminSection.Notificaciones -> "Notificaciones"
+    AdminSection.Comisiones -> "Comisiones"
+    AdminSection.Reportes -> "Reportes"
+    AdminSection.Ingresos -> "Ingresos"
+    AdminSection.InventarioEgresos -> "InventarioEgresos"
 }
 
 @Preview(name = "Admin Dashboard Refactored Preview", showBackground = true, backgroundColor = 0xFF0E0E0E)

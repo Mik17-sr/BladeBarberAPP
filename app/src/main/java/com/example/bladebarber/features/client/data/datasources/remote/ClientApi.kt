@@ -1,9 +1,77 @@
 package com.example.bladebarber.features.client.data.datasources.remote
 
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
+import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface ClientApi {
     @GET("client/dashboard")
     suspend fun getDashboard(): ClientDashboardDto
+
+    @GET("client/profile")
+    suspend fun getProfile(): Map<String, Any?>
+
+    @PUT("client/profile")
+    suspend fun updateProfile(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("client/password")
+    suspend fun updatePassword(@Body body: Map<String, String>): Map<String, Any?>
+
+    @GET("barbers/{barber_id}/availability")
+    suspend fun barberAvailability(@Path("barber_id") barberId: Int): Map<String, Any?>
+
+    @GET("appointments/available-slots")
+    suspend fun availableSlots(
+        @Query("appointment_date") date: String,
+        @Query("barber_id") barberId: Int,
+        @Query("appointment_id") appointmentId: Int? = null
+    ): List<Map<String, Any?>>
+
+    @POST("appointments")
+    suspend fun createAppointment(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @GET("appointments/{appointment_id}/reschedule")
+    suspend fun rescheduleInfo(@Path("appointment_id") appointmentId: Int): Map<String, Any?>
+
+    @PUT("appointments/{appointment_id}/reschedule")
+    suspend fun rescheduleAppointment(
+        @Path("appointment_id") appointmentId: Int,
+        @Body body: Map<String, Any?>
+    ): Map<String, Any?>
+
+    @PATCH("appointments/{appointment_id}/cancel")
+    suspend fun cancelAppointment(@Path("appointment_id") appointmentId: Int): Map<String, Any?>
+
+    @GET("queue/me")
+    suspend fun myQueueEntry(): Map<String, Any?>
+
+    @POST("queue/join")
+    suspend fun joinQueue(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("queue/leave")
+    suspend fun leaveQueue(): Map<String, Any?>
+
+    @GET("reviews/appointments/{appointment_id}")
+    suspend fun reviewForm(@Path("appointment_id") appointmentId: Int): Map<String, Any?>
+
+    @POST("reviews/appointments/{appointment_id}")
+    suspend fun submitReview(
+        @Path("appointment_id") appointmentId: Int,
+        @Body body: Map<String, Any?>
+    ): Map<String, Any?>
+
+    @GET("barbers/{barber_id}/reviews")
+    suspend fun barberReviews(@Path("barber_id") barberId: Int): Map<String, Any?>
+
+    @GET("promotions/active")
+    suspend fun activePromotions(): List<Map<String, Any?>>
+
+    @GET("loyalty/me")
+    suspend fun myLoyalty(): Map<String, Any?>
 }

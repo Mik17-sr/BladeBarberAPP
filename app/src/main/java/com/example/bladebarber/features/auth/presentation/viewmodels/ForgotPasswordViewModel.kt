@@ -33,4 +33,22 @@ class ForgotPasswordViewModel(
             }
         }
     }
+
+    fun reset(email: String, token: String, password: String, confirmation: String) {
+        if (token.isBlank() || password.length < 6 || password != confirmation) {
+            _state.value = ForgotPasswordUiState(errorMessage = "Revisa el código y confirma una contraseña de al menos 6 caracteres.")
+            return
+        }
+        _state.value = ForgotPasswordUiState(isLoading = true)
+        viewModelScope.launch {
+            try {
+                _state.value = ForgotPasswordUiState(
+                    successMessage = requestPasswordReset.reset(email.trim(), token.trim(), password),
+                    resetComplete = true
+                )
+            } catch (exception: AppException) {
+                _state.value = ForgotPasswordUiState(errorMessage = exception.error.userMessage)
+            }
+        }
+    }
 }
