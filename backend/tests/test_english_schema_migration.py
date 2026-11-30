@@ -18,6 +18,7 @@ LEGACY_REVISION = "7d4fde5a60e5"
 def _alembic(database_url: str, *arguments: str) -> None:
     environment = os.environ.copy()
     environment["DATABASE_URL"] = database_url
+    environment["DIRECT_URL"] = database_url
     result = subprocess.run(
         [sys.executable, "-m", "alembic", *arguments],
         cwd=ROOT,

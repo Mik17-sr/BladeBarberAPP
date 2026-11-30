@@ -21,8 +21,9 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
+migration_url = settings.direct_url or settings.database_url
 config.set_main_option(
-    "sqlalchemy.url", normalize_database_url(settings.database_url).replace("%", "%%")
+    "sqlalchemy.url", normalize_database_url(migration_url).replace("%", "%%")
 )
 target_metadata = Base.metadata
 

@@ -53,17 +53,11 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Configura `DATABASE_URL` y `JWT_SECRET_KEY` solo en `backend/.env`. No uses credenciales del servidor en Android. Los endpoints protegidos requieren `Authorization: Bearer <access_token>`; las rutas de cliente, barbero y administración requieren su rol correspondiente. Las notificaciones son visibles únicamente para el usuario autenticado.
+Configura `DATABASE_URL`, `DIRECT_URL` y `JWT_SECRET_KEY` solo en `backend/.env` antes de ejecutar Alembic. En redes IPv4, usa el Session Pooler de Supabase para ambas URLs; `DIRECT_URL` es el nombre que Alembic usa para su conexión y no exige el endpoint Direct de IPv6. Copia el host y el usuario exactos del Dashboard; los registros de SQLite no se copian. No ejecutes el seed de demostración contra Supabase ni pongas credenciales del servidor en Android. Los endpoints protegidos requieren `Authorization: Bearer <access_token>`; las rutas de cliente, barbero y administración requieren su rol correspondiente. Las notificaciones son visibles únicamente para el usuario autenticado.
 
-<<<<<<< HEAD
 La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas. En desarrollo, ejecuta la API en el puerto 8000 para que el emulador Android acceda a ella mediante `http://10.0.2.2:8000/`.
 
 La recuperación de contraseña solicita el correo y permite enviar el token recibido junto con la nueva contraseña. Requiere `SMTP_HOST` y `SMTP_FROM` configurados en el servidor; si SMTP no está disponible, la app muestra el error de la API. El detalle de SMTP, respuestas de error y contrato está en [`backend/README.md`](./backend/README.md).
-=======
-La API ofrece rutas de autenticación, cliente, barbero, administración, publicaciones y notificaciones. Consulta la guía del backend para métodos HTTP, campos y respuestas de las operaciones disponibles; no todas las pantallas Android están conectadas actualmente a estas rutas.
-
-La API puede enviar recuperación de contraseña cuando `SMTP_HOST` y `SMTP_FROM` están configurados. Android actualmente solicita las instrucciones, pero aún no conecta el token recibido con `POST /auth/password/reset`; esa pantalla/acción sigue pendiente de integración. El detalle de SMTP, respuestas de error y contrato está en [`backend/README.md`](./backend/README.md).
->>>>>>> main
 
 ## Verificacion
 
@@ -85,6 +79,6 @@ python -m app.seed
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-`python -m app.seed` crea datos locales de demostración de forma idempotente. Las cuentas son `admin`, `barber` y `client`, todas con contraseña `BladeDemo2026!`; define `BLADEBARBER_DEV_PASSWORD` antes del seed para cambiarla. No uses esta clave en producción. La API usa SQLite local y queda en `http://localhost:8000`; el emulador Android usa `http://10.0.2.2:8000/`. Para un teléfono en la misma red, compila con `-PbladebarberApiBaseUrl=http://<IP-del-PC>:8000/`.
+La API usa la base de datos configurada en `backend/.env` y queda en `http://localhost:8000`; el emulador Android usa `http://10.0.2.2:8000/`. Para un teléfono en la misma red, compila con `-PbladebarberApiBaseUrl=http://<IP-del-PC>:8000/`. Los datos de demostración son solo para desarrollo local con SQLite: ejecuta `python -m app.seed` únicamente después de configurar `DATABASE_URL=sqlite:///./bladebarber.db` y dejar `DIRECT_URL` sin configurar. Las cuentas son `admin`, `barber` y `client`, todas con contraseña `BladeDemo2026!`; define `BLADEBARBER_DEV_PASSWORD` antes del seed para cambiarla. No uses esta clave en producción ni ejecutes ese seed contra Supabase.
 
 El daemon Gradle usa Java 22 (`gradle/gradle-daemon-jvm.properties`), disponible en el entorno de desarrollo actual.

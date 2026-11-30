@@ -22,10 +22,7 @@ from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
     ApiToken,
     Barber,
-<<<<<<< HEAD
     BarbershopSettings,
-=======
->>>>>>> main
     LunchBreak,
     Appointment,
     LoyaltyConfiguration,
@@ -143,7 +140,6 @@ def barber_dashboard(db: Session = Depends(get_db), user: User = Depends(barber_
     }
 
 
-<<<<<<< HEAD
 @prefixed.get("/profile")
 def barber_profile(user: User = Depends(barber_user)):
     return {
@@ -155,8 +151,6 @@ def barber_profile(user: User = Depends(barber_user)):
     }
 
 
-=======
->>>>>>> main
 @prefixed.put("/profile")
 def update_profile(payload: dict, db: Session = Depends(get_db), user: User = Depends(barber_user)):
     fields = {
@@ -278,7 +272,6 @@ def barber_team(db: Session = Depends(get_db), user: User = Depends(barber_user)
     }
 
 
-<<<<<<< HEAD
 @prefixed.get("/shop")
 def barber_shop(db: Session = Depends(get_db), _: User = Depends(barber_user)):
     settings = db.scalar(select(BarbershopSettings).limit(1))
@@ -297,8 +290,6 @@ def barber_shop(db: Session = Depends(get_db), _: User = Depends(barber_user)):
     }
 
 
-=======
->>>>>>> main
 @prefixed.patch("/appointments/{appointment_id}/status")
 def update_appointment_state(
     appointment_id: int, payload: AppointmentStatusInput, db: Session = Depends(get_db),

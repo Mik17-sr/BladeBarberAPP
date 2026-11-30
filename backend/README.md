@@ -2,19 +2,19 @@
 
 FastAPI JSON API for the operations exposed by the Laravel application's `routes/web.php`. Routes, request fields, response fields, messages, and the physical database schema use English names. Spanish aliases are not accepted. The Laravel application is not modified.
 
-The API uses a separate database. SQLite is the default (`bladebarber.db`); schema changes are managed with Alembic. PostgreSQL on Supabase and MySQL are also supported through `DATABASE_URL`.
+The API uses Supabase PostgreSQL via `DATABASE_URL`; schema changes are managed with Alembic. SQLite remains available for local-only development by setting a SQLite `DATABASE_URL`.
 
 ```text
-# Supabase: use the Session Pooler URL from the dashboard and require SSL.
-postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=require
+# Supabase Session Pooler for an IPv4-only persistent backend.
+DATABASE_URL=postgresql://postgres.<project-ref>:<percent-encoded-password>@<pooler-host>:5432/postgres
 
-# MySQL
-mysql+pymysql://username:password@localhost:3306/bladebarber_api
+# Alembic migration URL; use the same Session Pooler URI when Direct IPv6 is unavailable.
+DIRECT_URL=postgresql://postgres.<project-ref>:<percent-encoded-password>@<pooler-host>:5432/postgres
 ```
 
-Install the matching database driver with `pip install -e ".[postgres]"` or `pip install -e ".[mysql]"`. `postgres://` and `postgresql://` URLs are normalized to Psycopg 3. Keep the connection string in the server's `.env`; never put database credentials in Android or source control. The API database does not import existing Laravel records.
+The backend uses Psycopg 3 and requires TLS for PostgreSQL connections. In this configuration both URLs use the Shared Session Pooler, which is IPv4-compatible and supports this persistent API and Alembic migrations. `DIRECT_URL` is the application's Alembic override name; it does not require Supabase's IPv6-only Direct endpoint. Copy the pooler host and username exactly from the Supabase dashboard; do not infer them from the project region. URL-encode special characters in the database password. Keep both URLs in `backend/.env`; never put database credentials in Android or source control. For serverless deployments, the Transaction Pooler uses port 6543 and requires prepared statements to be disabled. MySQL remains an optional driver (`pip install -e ".[mysql]"`).
 
-`alembic upgrade head` applies the English-schema migration to an existing API database. It renames tables and columns in place and translates supported stored enum values, preserving existing records. Keep the historical migration revisions unchanged.
+`alembic upgrade head` creates the API schema in Supabase and applies the English-schema migration. The existing local SQLite database is not copied automatically; use a deliberate data-import process if existing records are required. Keep historical migration revisions unchanged.
 
 ## Local setup
 
@@ -27,7 +27,21 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset.
+
 Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
+
+## Optional sample data
+
+To create generic admin, barber, and client accounts plus two sample services and base shop/loyalty settings, set three different passwords of at least 12 characters in `backend/.env`:
+
+```text
+BLADEBARBER_INITIAL_ADMIN_PASSWORD=
+BLADEBARBER_INITIAL_BARBER_PASSWORD=
+BLADEBARBER_INITIAL_CLIENT_PASSWORD=
+```
+
+Then run `python -m app.seed` from the `backend` directory. The seed is repeatable, does not overwrite existing account passwords, and does not create appointments or an expiring active queue. Passwords are never printed; do not commit `.env`.
 
 For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_PORT` defaults to 587, while `SMTP_USERNAME` and `SMTP_PASSWORD` are optional but must be provided together to authenticate. Delivery uses STARTTLS. Keep provider credentials in `backend/.env`, never in Android or source control. With incomplete SMTP configuration, every syntactically valid recovery request returns `503`, regardless of whether the address exists.
 
