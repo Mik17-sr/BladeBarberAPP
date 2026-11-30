@@ -47,6 +47,10 @@ class AuthRepositoryImpl(
         remoteDataSource.requestPasswordReset(email.trim()).message
     }
 
+    override suspend fun resetPassword(email: String, token: String, password: String): String = execute {
+        remoteDataSource.resetPassword(email.trim(), token.trim(), password).message
+    }
+
     override suspend fun logout() {
         var failure: Exception? = null
         try {

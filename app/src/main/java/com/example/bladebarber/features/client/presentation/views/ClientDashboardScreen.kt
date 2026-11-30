@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.features.client.presentation.state.ClientDashboardUiState
+import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
+import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
 import kotlinx.coroutines.launch
@@ -38,7 +40,9 @@ data class NavSection(val titleResId: Int, val items: List<NavItem>)
 fun ClientDashboardScreen(
     clientName: String,
     onLogout: () -> Unit,
-    dashboardState: ClientDashboardUiState = ClientDashboardUiState()
+    dashboardState: ClientDashboardUiState = ClientDashboardUiState(),
+    clientApi: ClientApi,
+    sharedApi: SharedApi
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -203,25 +207,21 @@ fun ClientDashboardScreen(
                     ClientDashboardSummaryCard(
                         appointments = summary.upcomingAppointments,
                         services = summary.availableServices,
-                        queueActive = summary.queueActive
+                        queueActive = summary.queueActive,
+                        serviceNames = summary.services,
+                        barberNames = summary.barbers,
+                        appointmentRows = summary.appointments
                     )
                 }
                 Box(Modifier.weight(1f)) {
-                    when (currentPanel) {
-                        "welcome" -> WelcomePanel(clientName) { currentPanel = it }
-                        "profile-view" -> ProfileViewPanel(clientName) { currentPanel = it }
-                        "profile-edit" -> ProfileEditPanel(clientName) { currentPanel = it }
-                        "change-pass" -> ChangePassPanel()
-                        "agenda" -> AgendaPanel { currentPanel = it }
-                        "mis-citas" -> MisCitasPanel { currentPanel = it }
-                        "fila" -> FilaPanel()
-                        "barberos" -> BarberosPanel { currentPanel = it }
-                        "muro" -> MuroPanel { currentPanel = it }
-                        "publicar" -> PublicarPanel { currentPanel = it }
-                        "promociones" -> PromocionesPanel()
-                        "fidelidad" -> FidelidadPanel()
-                        "notificaciones" -> NotificacionesPanel()
-                    }
+                    ClientWorkflowPanel(
+                        panel = currentPanel,
+                        clientName = clientName,
+                        api = clientApi,
+                        sharedApi = sharedApi,
+                        onNavigate = { currentPanel = it },
+                        onPasswordChanged = onLogout
+                    )
                 }
             }
         }

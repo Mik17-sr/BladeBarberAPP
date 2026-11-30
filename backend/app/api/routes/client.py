@@ -6,7 +6,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
-from app.api.schemas import AppointmentInput, QueueInput, RescheduleInput, ReviewInput
+from app.api.schemas import (
+    AppointmentInput,
+    PasswordChangeInput,
+    ProfileInput,
+    QueueInput,
+    RescheduleInput,
+    ReviewInput,
+)
 from app.application.common import (
     appointment_payload,
     create_notification,
@@ -17,8 +24,10 @@ from app.application.common import (
     services_for_appointment,
     time_overlaps,
 )
+from app.core.security import hash_password, verify_password
 from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
+    ApiToken,
     Barber,
     LunchBreak,
     Appointment,
@@ -65,6 +74,50 @@ def _duration(db: Session, appointment: Appointment) -> int:
     return sum(s.duration_minutes for s in services_for_appointment(db, appointment.appointment_id)) or 30
 
 
+@router.get("/client/profile")
+def client_profile(user: User = Depends(client_user)):
+    return {"user": public_user(user)}
+
+
+@router.put("/client/profile")
+def update_client_profile(
+    payload: ProfileInput,
+    db: Session = Depends(get_db),
+    user: User = Depends(client_user),
+):
+    username = payload.username.strip()
+    email = str(payload.email).strip().lower()
+    duplicate = db.scalar(
+        select(User).where(
+            User.user_id != user.user_id,
+            (User.username == username) | (User.email == email),
+        )
+    )
+    if duplicate:
+        raise HTTPException(status.HTTP_409_CONFLICT, 'The username or email is already registered.')
+    user.name = payload.name.strip()
+    user.username = username
+    user.email = email
+    user.phone = payload.phone.strip() if payload.phone else None
+    db.commit()
+    db.refresh(user)
+    return {"message": 'Profile updated successfully.', "user": public_user(user)}
+
+
+@router.put("/client/password")
+def update_client_password(
+    payload: PasswordChangeInput,
+    db: Session = Depends(get_db),
+    user: User = Depends(client_user),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'Current password is incorrect.')
+    user.password_hash = hash_password(payload.password)
+    db.query(ApiToken).filter_by(user_id=user.user_id).update({"revoked": True})
+    db.commit()
+    return {"message": 'Password updated. Sign in again.'}
+
+
 @router.get("/client/dashboard")
 def client_dashboard(
     db: Session = Depends(get_db), user: User = Depends(client_user)
@@ -100,6 +153,40 @@ def client_dashboard(
         'posts': posts,
         'appointments': [appointment_payload(db, appointment) for appointment in appointments],
         'queue_active': active_queue,
+    }
+
+
+@router.get("/queue/me")
+def my_queue_entry(
+    db: Session = Depends(get_db),
+    user: User = Depends(client_user),
+):
+    entry = db.scalar(
+        select(WaitlistEntry)
+        .where(
+            WaitlistEntry.client_id == _client_id(db, user),
+            WaitlistEntry.status.in_(['waiting', 'assigned', 'in_service']),
+        )
+        .order_by(WaitlistEntry.created_at.desc())
+    )
+    if entry is None:
+        return {"active": False, "entry": None}
+    return {
+        "active": True,
+        "entry": {
+            "queue_entry_id": entry.queue_entry_id,
+            "position": entry.position,
+            "status": entry.status,
+            "barber_id": entry.barber_id,
+            "services": [
+                service_payload(service)
+                for service in db.scalars(
+                    select(Service)
+                    .join(waitlist_entry_services)
+                    .where(waitlist_entry_services.c.queue_entry_id == entry.queue_entry_id)
+                ).all()
+            ],
+        },
     }
 
 

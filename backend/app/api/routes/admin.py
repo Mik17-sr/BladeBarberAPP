@@ -104,6 +104,11 @@ def dashboard(db: Session = Depends(get_db), _: User = Depends(admin_user)):
     }
 
 
+@router.get("/profile")
+def admin_profile(user: User = Depends(admin_user)):
+    return {"user": public_user(user)}
+
+
 @router.put("/profile")
 def update_admin_profile(
     payload: dict, db: Session = Depends(get_db), user: User = Depends(admin_user)
@@ -167,6 +172,25 @@ def toggle_barber(id: int, db: Session = Depends(get_db), _: User = Depends(admi
     return {
         "message": "Barber activated." if user.is_active else "Barber deactivated.",
         "is_active": user.is_active,
+    }
+
+
+@router.get("/schedules/{barber_id}")
+def barber_schedule(barber_id: int, db: Session = Depends(get_db), _: User = Depends(admin_user)):
+    require_record(db.get(Barber, barber_id), "Barber not found.")
+    rows = db.scalars(
+        select(Schedule).where(Schedule.barber_id == barber_id).order_by(Schedule.weekday)
+    ).all()
+    return {
+        "barber_id": barber_id,
+        "schedules": [
+            {
+                "weekday": row.weekday,
+                "start_time": row.start_time.strftime("%H:%M"),
+                "end_time": row.end_time.strftime("%H:%M"),
+            }
+            for row in rows
+        ],
     }
 
 
@@ -239,6 +263,22 @@ def delete_service(id: int, db: Session = Depends(get_db), _: User = Depends(adm
     return {"message": 'Service deleted.'}
 
 
+@router.get("/availability-notices")
+def availability_notices(db: Session = Depends(get_db), _: User = Depends(admin_user)):
+    rows = db.scalars(
+        select(AvailabilityNotice).order_by(
+            AvailabilityNotice.created_at.desc()
+        )
+    ).all()
+    return [
+        {
+            **serialize_model(row),
+            "barber": public_user(db.get(User, row.barber_id)),
+        }
+        for row in rows
+    ]
+
+
 @router.post("/queue/configuration")
 def activate_queue(payload: QueueConfigurationInput, db: Session = Depends(get_db), _: User = Depends(admin_user)):
     if payload.start_date < utc_now() - timedelta(minutes=5):
@@ -248,6 +288,16 @@ def activate_queue(payload: QueueConfigurationInput, db: Session = Depends(get_d
     db.add(settings)
     db.commit()
     return {"message": 'Queue scheduled.', 'configuration': serialize_model(settings)}
+
+
+@router.get("/queue/configuration")
+def queue_configuration(db: Session = Depends(get_db), _: User = Depends(admin_user)):
+    settings = db.scalar(
+        select(QueueConfiguration)
+        .where(QueueConfiguration.active.is_(True))
+        .order_by(QueueConfiguration.created_at.desc())
+    )
+    return {"configuration": serialize_model(settings) if settings else None}
 
 
 @router.post("/queue/deactivate")
@@ -577,6 +627,16 @@ def commissions(
     if barber_id:
         query = query.where(Commission.barber_id == barber_id)
     rows = db.scalars(query.order_by(Commission.date.desc())).all()
+    return [serialize_model(row) for row in rows]
+
+
+@router.get("/commissions/configuration")
+def commission_configurations(db: Session = Depends(get_db), _: User = Depends(admin_user)):
+    rows = db.scalars(
+        select(CommissionConfiguration).order_by(
+            CommissionConfiguration.effective_from.desc()
+        )
+    ).all()
     return [serialize_model(row) for row in rows]
 
 

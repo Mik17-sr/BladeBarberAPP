@@ -6,6 +6,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -84,6 +88,8 @@ fun BladeBarberApp(container: AppContainer) {
                     arguments = listOf(navArgument("name") { type = NavType.StringType })
                 ) {
                     AdminDashboardScreen(
+                        adminApi = container.adminApi,
+                        sharedApi = container.sharedApi,
                         onLogout = {
                             logoutAndReturn(
                                 container,
@@ -100,6 +106,8 @@ fun BladeBarberApp(container: AppContainer) {
                 ) { entry ->
                     BarberDashboardScreen(
                         barberName = entry.arguments?.getString("name").orEmpty().ifBlank { "Barbero" },
+                        barberApi = container.barberApi,
+                        sharedApi = container.sharedApi,
                         onLogout = {
                             logoutAndReturn(
                                 container,
@@ -125,7 +133,9 @@ fun BladeBarberApp(container: AppContainer) {
                                 scope
                             )
                         },
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        clientApi = container.clientApi,
+                        sharedApi = container.sharedApi
                     )
                 }
             }

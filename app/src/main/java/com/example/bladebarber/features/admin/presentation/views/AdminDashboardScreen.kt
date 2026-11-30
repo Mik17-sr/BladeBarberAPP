@@ -24,12 +24,16 @@ import com.example.bladebarber.features.auth.presentation.views.BladeLogo
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.main.LanguageSelector
+import com.example.bladebarber.features.admin.data.datasources.remote.AdminApi
+import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    adminApi: AdminApi? = null,
+    sharedApi: SharedApi? = null
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -191,34 +195,42 @@ fun AdminDashboardScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (currentSection) {
-                    AdminSection.Welcome -> WelcomePanel(onNavigate = { sec -> currentSection = sec })
-                    AdminSection.ProfileView -> ProfileViewPanel()
-                    AdminSection.ProfileEdit -> ProfileEditPanel()
-                    AdminSection.ChangePass -> ChangePasswordPanel()
-                    AdminSection.PostsWall -> PostsWallPanel(onNewPost = { currentSection = AdminSection.PostCreate })
-                    AdminSection.PostCreate -> PostCreatePanel(onDone = { currentSection = AdminSection.PostsWall })
-                    AdminSection.BarbersList -> BarbersListPanel(onAddBarber = { currentSection = AdminSection.BarberRegister })
-                    AdminSection.NovedadesAdmin -> NovedadesAdminPanel()
-                    AdminSection.BarberRegister -> BarberRegisterPanel(onDone = { currentSection = AdminSection.BarbersList })
-                    AdminSection.Agenda -> AgendaPanel()
-                    AdminSection.Schedule -> SchedulePanel()
-                    AdminSection.Barberia -> BarberiaPanel()
-                    AdminSection.ServiceRegister -> ServiceRegisterPanel(onDone = { currentSection = AdminSection.ServicesList })
-                    AdminSection.ServicesList -> ServicesListPanel(onAddService = { currentSection = AdminSection.ServiceRegister })
-                    AdminSection.FilaConfig -> FilaConfigPanel()
-                    AdminSection.Promociones -> PromocionesPanel()
-                    AdminSection.HistorialBarberos -> HistorialBarberosPanel()
-                    AdminSection.FidelidadConfig -> FidelidadConfigPanel()
-                    AdminSection.Notificaciones -> NotificacionesPanel()
-                    AdminSection.Comisiones -> ComisionesPanel()
-                    AdminSection.Reportes -> ReportesPanel()
-                    AdminSection.Ingresos -> IngresosPanel()
-                    AdminSection.InventarioEgresos -> InventarioEgresosPanel()
-                }
+                AdminWorkflowPanel(
+                    section = adminSectionKey(currentSection),
+                    adminApi = adminApi,
+                    sharedApi = sharedApi,
+                    onNavigate = { currentSection = it },
+                    onPasswordChanged = onLogout
+                )
             }
         }
     }
+}
+
+private fun adminSectionKey(section: AdminSection): String = when (section) {
+    AdminSection.Welcome -> "Welcome"
+    AdminSection.ProfileView -> "ProfileView"
+    AdminSection.ProfileEdit -> "ProfileEdit"
+    AdminSection.ChangePass -> "ChangePass"
+    AdminSection.PostsWall -> "PostsWall"
+    AdminSection.PostCreate -> "PostCreate"
+    AdminSection.BarbersList -> "BarbersList"
+    AdminSection.NovedadesAdmin -> "NovedadesAdmin"
+    AdminSection.BarberRegister -> "BarberRegister"
+    AdminSection.Agenda -> "Agenda"
+    AdminSection.Schedule -> "Schedule"
+    AdminSection.Barberia -> "Barberia"
+    AdminSection.ServiceRegister -> "ServiceRegister"
+    AdminSection.ServicesList -> "ServicesList"
+    AdminSection.FilaConfig -> "FilaConfig"
+    AdminSection.Promociones -> "Promociones"
+    AdminSection.HistorialBarberos -> "HistorialBarberos"
+    AdminSection.FidelidadConfig -> "FidelidadConfig"
+    AdminSection.Notificaciones -> "Notificaciones"
+    AdminSection.Comisiones -> "Comisiones"
+    AdminSection.Reportes -> "Reportes"
+    AdminSection.Ingresos -> "Ingresos"
+    AdminSection.InventarioEgresos -> "InventarioEgresos"
 }
 
 @Preview(name = "Admin Dashboard Refactored Preview", showBackground = true, backgroundColor = 0xFF0E0E0E)

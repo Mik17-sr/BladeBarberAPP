@@ -22,6 +22,7 @@ from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
     ApiToken,
     Barber,
+    BarbershopSettings,
     LunchBreak,
     Appointment,
     LoyaltyConfiguration,
@@ -136,6 +137,17 @@ def barber_dashboard(db: Session = Depends(get_db), user: User = Depends(barber_
         'appointments_today_count': len(appointments_today),
         'availability_notices': [serialize_model(row) for row in news],
         'services': [service_payload(row) for row in db.scalars(select(Service)).all()],
+    }
+
+
+@prefixed.get("/profile")
+def barber_profile(user: User = Depends(barber_user)):
+    return {
+        "user": {
+            **public_user(user),
+            "specialty": user.specialty,
+            "bio": user.bio,
+        }
     }
 
 
@@ -257,6 +269,24 @@ def barber_team(db: Session = Depends(get_db), user: User = Depends(barber_user)
             }
             for row in rows
         ]
+    }
+
+
+@prefixed.get("/shop")
+def barber_shop(db: Session = Depends(get_db), _: User = Depends(barber_user)):
+    settings = db.scalar(select(BarbershopSettings).limit(1))
+    if settings is None:
+        return {
+            "business_name": "BladeBarber",
+            "opening_time": "08:00",
+            "closing_time": "20:00",
+            "is_open": True,
+        }
+    return {
+        "business_name": settings.business_name,
+        "opening_time": settings.opening_time.strftime("%H:%M"),
+        "closing_time": settings.closing_time.strftime("%H:%M"),
+        "is_open": settings.is_open,
     }
 
 

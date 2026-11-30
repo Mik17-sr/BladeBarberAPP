@@ -27,6 +27,8 @@ fun ForgotPasswordRoute(
         errorMessage = state.errorMessage,
         successMessage = state.successMessage,
         onSubmit = viewModel::submit,
+        onReset = viewModel::reset,
+        resetComplete = state.resetComplete,
         onNavigateLogin = onNavigateLogin
     )
 }
@@ -37,15 +39,34 @@ fun ForgotPasswordScreen(
     errorMessage: String?,
     successMessage: String?,
     onSubmit: (String) -> Unit,
+    onReset: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    resetComplete: Boolean = false,
     onNavigateLogin: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    val instructionsSent = successMessage != null
     AuthCard(stringResource(R.string.auth_forgot_access), stringResource(R.string.auth_reset_subtitle)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AuthFeedback(errorMessage)
             AuthFeedback(successMessage, isSuccess = true)
             AuthTextField(email, { email = it }, stringResource(R.string.auth_registered_email))
-            AuthSubmitButton(stringResource(R.string.auth_send_instructions), isLoading) { onSubmit(email) }
+            if (instructionsSent && !resetComplete) {
+                AuthTextField(token, { token = it }, "Código recibido por correo")
+                AuthTextField(password, { password = it }, "Nueva contraseña", isPassword = true)
+                AuthTextField(confirmation, { confirmation = it }, "Confirmar contraseña", isPassword = true)
+                AuthSubmitButton("Cambiar contraseña", isLoading) { onReset(email, token, password, confirmation) }
+            } else if (resetComplete) {
+                TextButton(onClick = onNavigateLogin) { Text("Ir a iniciar sesión", color = BladeTextSecondary) }
+            } else {
+                AuthSubmitButton(stringResource(R.string.auth_send_instructions), isLoading) {
+                    if (email.contains("@")) {
+                        onSubmit(email)
+                    }
+                }
+            }
             TextButton(onClick = onNavigateLogin) {
                 Text(stringResource(R.string.auth_back_to_login), color = BladeTextSecondary)
             }

@@ -1,0 +1,169 @@
+package com.example.bladebarber.features.admin.data.datasources.remote
+
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface AdminApi {
+    @GET("admin/dashboard")
+    suspend fun dashboard(): Map<String, Any?>
+
+    @GET("admin/profile")
+    suspend fun profile(): Map<String, Any?>
+
+    @PUT("admin/profile")
+    suspend fun updateProfile(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("admin/password")
+    suspend fun updatePassword(@Body body: Map<String, String>): Map<String, Any?>
+
+    @POST("admin/barbers")
+    suspend fun createBarber(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PATCH("admin/barbers/{id}/status")
+    suspend fun toggleBarber(@Path("id") id: Int): Map<String, Any?>
+
+    @GET("admin/schedules/{barber_id}")
+    suspend fun schedules(@Path("barber_id") barberId: Int): Map<String, Any?>
+
+    @PUT("admin/schedules")
+    suspend fun updateSchedule(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PATCH("admin/barbershop/status")
+    suspend fun toggleBarbershop(): Map<String, Any?>
+
+    @PUT("admin/barbershop")
+    suspend fun updateBarbershop(@Body body: Map<String, String>): Map<String, Any?>
+
+    @POST("admin/services")
+    suspend fun createService(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("admin/services/{id}")
+    suspend fun deleteService(@Path("id") id: Int): Map<String, Any?>
+
+    @GET("admin/queue/configuration")
+    suspend fun queueConfiguration(): Map<String, Any?>
+
+    @POST("admin/queue/configuration")
+    suspend fun updateQueueConfiguration(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @POST("admin/queue/deactivate")
+    suspend fun deactivateQueue(): Map<String, Any?>
+
+    @GET("admin/availability-notices")
+    suspend fun availabilityNotices(): List<Map<String, Any?>>
+
+    @PATCH("admin/availability-notices/{id}/respond")
+    suspend fun respondAvailabilityNotice(
+        @Path("id") id: Int,
+        @Body body: Map<String, String>
+    ): Map<String, Any?>
+
+    @POST("admin/promotions")
+    suspend fun createPromotion(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("admin/promotions/{id}")
+    suspend fun updatePromotion(
+        @Path("id") id: Int,
+        @Body body: Map<String, Any?>
+    ): Map<String, Any?>
+
+    @PATCH("admin/promotions/{id}/status")
+    suspend fun togglePromotion(@Path("id") id: Int): Map<String, Any?>
+
+    @GET("admin/barber-history")
+    suspend fun barberHistory(
+        @Query("barber_id") barberId: Int? = null,
+        @Query("start_date") startDate: String? = null,
+        @Query("end_date") endDate: String? = null,
+        @Query("page") page: Int = 1
+    ): Map<String, Any?>
+
+    @GET("admin/loyalty")
+    suspend fun loyalty(): Map<String, Any?>
+
+    @PUT("admin/loyalty/configuration")
+    suspend fun updateLoyalty(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @POST("admin/loyalty/{client_id}/redeem")
+    suspend fun redeemLoyalty(@Path("client_id") clientId: Int): Map<String, Any?>
+
+    @GET("admin/reports")
+    suspend fun reports(
+        @Query("start_date") startDate: String? = null,
+        @Query("end_date") endDate: String? = null
+    ): Map<String, Any?>
+
+    @GET("admin/income")
+    suspend fun income(
+        @Query("start_date") startDate: String? = null,
+        @Query("end_date") endDate: String? = null,
+        @Query("barber_id") barberId: Int? = null,
+        @Query("page") page: Int = 1
+    ): Map<String, Any?>
+
+    @GET("admin/inventory")
+    suspend fun inventory(): List<Map<String, Any?>>
+
+    @POST("admin/inventory")
+    suspend fun createInventory(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("admin/inventory/{id}")
+    suspend fun updateInventory(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("admin/inventory/{id}")
+    suspend fun deleteInventory(@Path("id") id: Int): Map<String, Any?>
+
+    @GET("admin/inventory/{id}/movements")
+    suspend fun inventoryMovements(@Path("id") id: Int): List<Map<String, Any?>>
+
+    @POST("admin/inventory/{id}/stock-in")
+    suspend fun stockIn(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @POST("admin/inventory/{id}/stock-out")
+    suspend fun stockOut(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @POST("admin/inventory/{id}/adjust")
+    suspend fun adjustStock(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @GET("admin/expenses")
+    suspend fun expenses(
+        @Query("start_date") startDate: String? = null,
+        @Query("end_date") endDate: String? = null,
+        @Query("category") category: String? = null,
+        @Query("page") page: Int = 1
+    ): Map<String, Any?>
+
+    @POST("admin/expenses")
+    suspend fun createExpense(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("admin/expenses/{id}")
+    suspend fun updateExpense(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("admin/expenses/{id}")
+    suspend fun deleteExpense(@Path("id") id: Int): Map<String, Any?>
+
+    @GET("admin/commissions")
+    suspend fun commissions(
+        @Query("start_date") startDate: String? = null,
+        @Query("end_date") endDate: String? = null,
+        @Query("barber_id") barberId: Int? = null
+    ): Map<String, Any?>
+
+    @GET("admin/commissions/configuration")
+    suspend fun commissionConfigurations(): List<Map<String, Any?>>
+
+    @POST("admin/commissions/configuration")
+    suspend fun createCommissionConfiguration(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("admin/commissions/configuration/{id}")
+    suspend fun deleteCommissionConfiguration(@Path("id") id: Int): Map<String, Any?>
+
+    @POST("admin/commissions/calculate")
+    suspend fun calculateCommissions(@Body body: Map<String, String>): Map<String, Any?>
+}

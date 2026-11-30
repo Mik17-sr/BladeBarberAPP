@@ -32,12 +32,12 @@ import kotlinx.coroutines.launch
 fun ClientDashboardSummaryCard(
     appointments: Int,
     services: Int,
-    queueActive: Boolean
+    queueActive: Boolean,
+    serviceNames: List<String> = emptyList(),
+    barberNames: List<String> = emptyList(),
+    appointmentRows: List<String> = emptyList()
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(
                 R.string.dashboard_summary,
@@ -48,6 +48,15 @@ fun ClientDashboardSummaryCard(
             color = BladeTextSecondary,
             fontSize = 12.sp
         )
+        if (serviceNames.isNotEmpty()) SectionCard("Servicios disponibles") {
+            serviceNames.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
+        }
+        if (barberNames.isNotEmpty()) SectionCard("Barberos") {
+            Text(barberNames.joinToString(" · "), color = BladeTextPrimary)
+        }
+        if (appointmentRows.isNotEmpty()) SectionCard("Mis citas") {
+            appointmentRows.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
+        }
     }
 }
 

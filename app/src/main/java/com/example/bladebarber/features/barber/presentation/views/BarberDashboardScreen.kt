@@ -24,6 +24,8 @@ import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
 import kotlinx.coroutines.launch
+import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
+import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 
 private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
     Today(R.string.barber_nav_home, Icons.Default.Dashboard),
@@ -44,7 +46,12 @@ private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BarberDashboardScreen(barberName: String = "Santiago Barber", onLogout: () -> Unit) {
+fun BarberDashboardScreen(
+    barberName: String = "Barbero",
+    barberApi: BarberApi,
+    sharedApi: SharedApi,
+    onLogout: () -> Unit
+) {
     var section by remember { mutableStateOf(BarberSection.Today) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -148,20 +155,26 @@ fun BarberDashboardScreen(barberName: String = "Santiago Barber", onLogout: () -
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (section) {
-                    BarberSection.Today, BarberSection.Appointments ->
-                        BarberAppointmentsView(barberName, compact = section == BarberSection.Today)
-                    BarberSection.Team -> BarberTeamView()
-                    BarberSection.Schedule -> BarberScheduleView()
-                    BarberSection.Shop -> BarberShopView()
-                    BarberSection.Queue -> BarberQueueView()
-                    BarberSection.ServiceNew -> BarberServiceForm()
-                    BarberSection.Services -> BarberServicesView()
-                    BarberSection.Lunch -> BarberLunchView()
-                    BarberSection.News -> BarberNewsView()
-                    BarberSection.History -> BarberHistoryView()
-                    BarberSection.Notifications -> BarberNotificationsView()
-                    BarberSection.EditProfile -> BarberEditProfileView(barberName)
-                    BarberSection.Password -> BarberPasswordView()
+                    BarberSection.Queue -> BarberQueueView(barberApi)
+                    BarberSection.Today,
+                    BarberSection.Appointments,
+                    BarberSection.Team,
+                    BarberSection.Schedule,
+                    BarberSection.Shop,
+                    BarberSection.ServiceNew,
+                    BarberSection.Services,
+                    BarberSection.Lunch,
+                    BarberSection.News,
+                    BarberSection.History,
+                    BarberSection.Notifications,
+                    BarberSection.EditProfile,
+                    BarberSection.Password -> BarberWorkflowPanel(
+                        section = section.name,
+                        barberName = barberName,
+                        api = barberApi,
+                        sharedApi = sharedApi,
+                        onPasswordChanged = onLogout
+                    )
                 }
             }
         }
