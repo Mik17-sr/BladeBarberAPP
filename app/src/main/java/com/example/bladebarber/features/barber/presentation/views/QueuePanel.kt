@@ -84,7 +84,7 @@ internal fun BarberQueueView(api: BarberApi? = null) {
         }
     }
 
-    LaunchedEffect(api) {
+    LaunchedEffect(Unit) {
         refresh()
         while (true) {
             delay(30_000)
@@ -126,6 +126,7 @@ internal fun BarberQueueView(api: BarberApi? = null) {
         rows.forEach { row ->
             val id = (row["queue_entry_id"] as? Number)?.toInt() ?: return@forEach
             val status = row["status"]?.toString().orEmpty()
+            val assignedBarberId = (row["barber_id"] as? Number)?.toInt()
             val statusLabel = when (status) {
                 "waiting" -> stringResource(R.string.barber_queue_status_waiting)
                 "assigned" -> stringResource(R.string.barber_queue_status_assigned)
@@ -158,11 +159,9 @@ internal fun BarberQueueView(api: BarberApi? = null) {
                     if (status == "waiting" || status == "assigned") {
                         Button(
                             enabled = !busy &&
-                                barberId != null &&
                                 nextTurnId?.toInt() == id &&
                                 !barberHasActiveService &&
-                                ((row["barber_id"] as? Number)?.toInt() == null ||
-                                    (row["barber_id"] as? Number)?.toInt() == barberId),
+                                (assignedBarberId == null || assignedBarberId == barberId),
                             onClick = {
                                 val barberApi = api ?: return@Button
                                 performQueueAction { barberApi.startTurn(id) }

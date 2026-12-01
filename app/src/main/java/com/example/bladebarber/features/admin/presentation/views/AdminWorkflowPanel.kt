@@ -109,11 +109,11 @@ fun AdminWorkflowPanel(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var name by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var name by remember(section) { mutableStateOf("") }
+    var username by remember(section) { mutableStateOf("") }
+    var email by remember(section) { mutableStateOf("") }
+    var phone by remember(section) { mutableStateOf("") }
+    var password by remember(section) { mutableStateOf("") }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }

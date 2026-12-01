@@ -219,6 +219,34 @@ def test_post_images_can_be_uploaded_served_replaced_and_deleted(client: TestCli
     assert not second_file.exists()
 
 
+def test_posts_only_offer_edit_actions_to_the_owner_or_admin(client: TestClient):
+    client_headers = {"Authorization": f"Bearer {register_and_login(client)}"}
+    admin_headers = create_admin_and_login(client)
+
+    own_post = client.post(
+        "/posts",
+        headers=client_headers,
+        data={"content": "Client post"},
+    )
+    admin_post = client.post(
+        "/posts",
+        headers=admin_headers,
+        data={"content": "Admin post"},
+    )
+    assert own_post.status_code == 201
+    assert admin_post.status_code == 201
+
+    client_posts = {
+        post["post_id"]: post
+        for post in client.get("/posts", headers=client_headers).json()
+    }
+    assert client_posts[own_post.json()["post_id"]]["can_edit"] is True
+    assert client_posts[admin_post.json()["post_id"]]["can_edit"] is False
+
+    admin_posts = client.get("/posts", headers=admin_headers).json()
+    assert all(post["can_edit"] is True for post in admin_posts)
+
+
 def test_routes_are_english_and_complete(client: TestClient):
     schema = client.get("/openapi.json").json()
     actual = {
@@ -1159,6 +1187,49 @@ def test_barber_team_returns_active_barbers_and_real_completed_counts(client: Te
         headers={"Authorization": f"Bearer {client_token}"},
     ).status_code == 403
     assert client.get("/barber/team").status_code == 401
+
+
+def test_barber_history_reports_completed_appointment_statistics(client: TestClient):
+    register_and_login(client)
+    barber_id, barber_headers = create_barber_and_login(client, "history_barber")
+    db = SessionLocal()
+    try:
+        client_id = db.query(User).filter_by(username="test_client").one().user_id
+        service = Service(name="History haircut", price=Decimal("18000"), duration_minutes=30)
+        db.add(service)
+        db.flush()
+        appointment = Appointment(
+            appointment_date=date.today(),
+            appointment_time=time(10),
+            status="completed",
+            client_id=client_id,
+            barber_id=barber_id,
+        )
+        db.add(appointment)
+        db.flush()
+        db.execute(appointment_services.insert().values(
+            appointment_id=appointment.appointment_id,
+            service_id=service.service_id,
+        ))
+        db.add(Appointment(
+            appointment_date=date.today(),
+            appointment_time=time(11),
+            status="cancelled",
+            client_id=client_id,
+            barber_id=barber_id,
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get("/barber/history", headers=barber_headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["stats"] == {
+        "appointment_count": 1,
+        "total_revenue": 18000.0,
+        "service_count": 1,
+    }
 
 
 def test_barber_can_complete_only_confirmed_appointments_once(client: TestClient):

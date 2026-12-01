@@ -45,26 +45,24 @@ def _stored_image_path(image_path: str) -> Path | None:
 
 
 @router.get("/posts")
-def list_posts(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def list_posts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     rows = db.scalars(select(Post).order_by(Post.date.desc(), Post.post_id.desc())).all()
-    return [
-        {
+    posts = []
+    for post in rows:
+        wall = db.get(Wall, post.wall_id)
+        author = db.get(User, wall.user_id) if wall is not None else None
+        posts.append({
             "post_id": post.post_id,
             "content": post.content,
             "date": post.date.isoformat(),
-            "author": (
-                db.get(User, wall.user_id).name
-                if (wall := db.get(Wall, post.wall_id)) is not None
-                and db.get(User, wall.user_id) is not None
-                else "BladeBarber"
-            ),
+            "author": author.name if author is not None else "BladeBarber",
+            "can_edit": user.role == "admin" or (wall is not None and wall.user_id == user.user_id),
             "images": [
                 image.image
                 for image in db.scalars(select(Image).where(Image.post_id == post.post_id)).all()
             ],
-        }
-        for post in rows
-    ]
+        })
+    return posts
 
 
 @router.post("/posts", status_code=status.HTTP_201_CREATED)

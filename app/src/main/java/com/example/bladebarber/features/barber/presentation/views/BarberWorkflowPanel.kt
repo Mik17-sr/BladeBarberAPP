@@ -338,10 +338,13 @@ fun BarberWorkflowPanel(
             "History" -> {
                 val history = data as? Map<*, *>
                 val stats = history?.get("stats") as? Map<*, *>
+                val completedAppointments =
+                    (stats?.get("appointment_count") as? Number)?.toInt() ?: 0
+                val totalRevenue = stats?.get("total_revenue") ?: "—"
                 BarberCard {
                     Text("Historial de servicios", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Citas completadas: ${stats?.get("completed_appointments") ?: stats?.get("total_appointments") ?: 0}", color = BladeTextSecondary)
-                    Text("Ingresos: ${stats?.get("income") ?: stats?.get("total_income") ?: "—"}", color = BladeTextSecondary)
+                    Text("Citas completadas: $completedAppointments", color = BladeTextSecondary)
+                    Text("Ingresos: $totalRevenue", color = BladeTextSecondary)
                 }
                 history?.get("data").asMapList().forEach { AppointmentSummary(it) }
             }

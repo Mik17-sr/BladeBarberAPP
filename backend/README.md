@@ -27,13 +27,20 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset. If `DATABASE_URL` is missing, application startup fails with a configuration error rather than falling back to SQLite.
+Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset. Alembic prefers `DIRECT_URL`; when overriding URLs in PowerShell, point both variables at the local database:
+
+```powershell
+$env:DATABASE_URL = "sqlite:///./bladebarber.db"
+$env:DIRECT_URL = $env:DATABASE_URL
+```
+
+If `DATABASE_URL` is missing, application startup fails with a configuration error rather than falling back to SQLite.
 
 Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
 
 ## Optional sample data
 
-To create generic admin, barber, and client accounts plus two sample services and base shop/loyalty settings, set three different passwords of at least 12 characters in `backend/.env`:
+To create generic admin, barber, and client accounts plus demo services, schedules, appointments, an active queue, and related workflow data, set three different passwords of at least 12 characters in `backend/.env`:
 
 ```text
 BLADEBARBER_INITIAL_ADMIN_PASSWORD=
@@ -41,7 +48,7 @@ BLADEBARBER_INITIAL_BARBER_PASSWORD=
 BLADEBARBER_INITIAL_CLIENT_PASSWORD=
 ```
 
-Then run `python -m app.seed` from the `backend` directory. The seed is repeatable, does not overwrite existing account passwords, and does not create appointments or an expiring active queue. Passwords are never printed; do not commit `.env`.
+Then run `python -m app.seed` from the `backend` directory. The demo seed is repeatable and does not overwrite existing account passwords. Use a local SQLite database when exercising these workflows. Passwords are never printed; do not commit `.env`.
 
 For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_PORT` defaults to 587, while `SMTP_USERNAME` and `SMTP_PASSWORD` are optional but must be provided together to authenticate. Delivery uses STARTTLS. Keep provider credentials in `backend/.env`, never in Android or source control. With incomplete SMTP configuration, every syntactically valid recovery request returns `503`, regardless of whether the address exists.
 

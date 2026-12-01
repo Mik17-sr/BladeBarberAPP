@@ -363,7 +363,7 @@ fun ClientWorkflowPanel(
                         (post["images"] as? List<*>)?.filterIsInstance<String>()?.forEach { image ->
                             PostImage(image)
                         }
-                        if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (id != null && post["can_edit"] == true) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 editingPostId = id
                                 postContent = post["content"]?.toString().orEmpty()

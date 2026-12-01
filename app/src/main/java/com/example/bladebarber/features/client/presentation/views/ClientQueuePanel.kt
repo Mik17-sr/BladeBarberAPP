@@ -79,7 +79,7 @@ fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
         }
     }
 
-    LaunchedEffect(api) {
+    LaunchedEffect(Unit) {
         refresh()
         while (true) {
             delay(30_000)
