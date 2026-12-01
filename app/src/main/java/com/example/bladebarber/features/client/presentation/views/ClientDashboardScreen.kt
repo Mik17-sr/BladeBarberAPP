@@ -102,6 +102,7 @@ fun ClientDashboardScreen(
             NavItem("publicar", R.string.nav_publish, Icons.Default.Add)
         )),
         NavSection(R.string.nav_offers_benefits, listOf(
+            NavItem("juegos", R.string.nav_games, Icons.Default.SportsEsports),
             NavItem("promociones", R.string.nav_promotions, Icons.Default.Star),
             NavItem("fidelidad", R.string.nav_my_loyalty_card, Icons.Default.ThumbUp),
             NavItem(
@@ -245,15 +246,17 @@ fun ClientDashboardScreen(
                 badgeError?.let { message ->
                     DashboardErrorBanner(message)
                 }
-                dashboardState.summary?.let { summary ->
-                    ClientDashboardSummaryCard(
-                        appointments = summary.upcomingAppointments,
-                        services = summary.availableServices,
-                        queueActive = summary.queueActive,
-                        serviceNames = summary.services,
-                        barberNames = summary.barbers,
-                        appointmentRows = summary.appointments
-                    )
+                if (currentPanel != "juegos") {
+                    dashboardState.summary?.let { summary ->
+                        ClientDashboardSummaryCard(
+                            appointments = summary.upcomingAppointments,
+                            services = summary.availableServices,
+                            queueActive = summary.queueActive,
+                            serviceNames = summary.services,
+                            barberNames = summary.barbers,
+                            appointmentRows = summary.appointments
+                        )
+                    }
                 }
                 Box(Modifier.weight(1f)) {
                     ClientWorkflowPanel(

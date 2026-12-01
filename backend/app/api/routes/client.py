@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
-<<<<<<< HEAD
 from app.api.schemas import (
     AppointmentInput,
     PasswordChangeInput,
@@ -15,28 +14,21 @@ from app.api.schemas import (
     RescheduleInput,
     ReviewInput,
 )
-=======
-from app.api.schemas import AppointmentInput, QueueInput, RescheduleInput, ReviewInput
->>>>>>> main
 from app.application.common import (
     appointment_payload,
     create_notification,
     get_services,
     public_user,
+    release_game_reward,
     require_record,
     service_payload,
     services_for_appointment,
     time_overlaps,
 )
-<<<<<<< HEAD
 from app.core.security import hash_password, verify_password
 from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
     ApiToken,
-=======
-from app.infrastructure.database import get_db, utc_now
-from app.infrastructure.models import (
->>>>>>> main
     Barber,
     LunchBreak,
     Appointment,
@@ -44,6 +36,7 @@ from app.infrastructure.models import (
     LoyaltyConfiguration,
     QueueConfiguration,
     WaitlistEntry,
+    GameReward,
     Schedule,
     Image,
     Wall,
@@ -83,7 +76,6 @@ def _duration(db: Session, appointment: Appointment) -> int:
     return sum(s.duration_minutes for s in services_for_appointment(db, appointment.appointment_id)) or 30
 
 
-<<<<<<< HEAD
 @router.get("/client/profile")
 def client_profile(user: User = Depends(client_user)):
     return {"user": public_user(user)}
@@ -128,8 +120,6 @@ def update_client_password(
     return {"message": 'Password updated. Sign in again.'}
 
 
-=======
->>>>>>> main
 @router.get("/client/dashboard")
 def client_dashboard(
     db: Session = Depends(get_db), user: User = Depends(client_user)
@@ -168,7 +158,6 @@ def client_dashboard(
     }
 
 
-<<<<<<< HEAD
 @router.get("/queue/me")
 def my_queue_entry(
     db: Session = Depends(get_db),
@@ -203,8 +192,6 @@ def my_queue_entry(
     }
 
 
-=======
->>>>>>> main
 @router.get("/barbers/{barber_id}/availability")
 def barber_availability(
     barber_id: int, db: Session = Depends(get_db), _: User = Depends(client_user)
@@ -237,11 +224,22 @@ def create_appointment(
     if payload.appointment_date < date.today():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'The date must be today or later.')
     get_services(db, payload.services)
+    client_id = _client_id(db, user)
+    reward = None
+    if payload.game_reward_id is not None:
+        reward = db.scalar(select(GameReward).where(
+            GameReward.id == payload.game_reward_id,
+            GameReward.client_id == client_id,
+        ).with_for_update())
+        if reward is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Game reward not found.")
+        if reward.appointment_id is not None or reward.redeemed_at is not None or reward.expires_at <= utc_now():
+            raise HTTPException(status.HTTP_409_CONFLICT, "This game reward is no longer available.")
     appointment = Appointment(
         appointment_date=payload.appointment_date,
         appointment_time=payload.appointment_time,
         status='pending',
-        client_id=_client_id(db, user),
+        client_id=client_id,
         barber_id=payload.barber_id,
     )
     db.add(appointment)
@@ -250,6 +248,8 @@ def create_appointment(
         {'appointment_id': appointment.appointment_id, 'service_id': service_id}
         for service_id in set(payload.services)
     ])
+    if reward is not None:
+        reward.appointment_id = appointment.appointment_id
     create_notification(
         db, payload.barber_id, "appointment_created",
         f"{user.name} booked an appointment with you on {payload.appointment_date:%Y-%m-%d} at {payload.appointment_time:%H:%M}.",
@@ -343,6 +343,7 @@ def cancel_client_appointment(
     if appointment.client_id != _client_id(db, user) or appointment.status not in ('pending', 'confirmed'):
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Appointment not found.')
     appointment.status = 'cancelled'
+    release_game_reward(db, appointment.appointment_id)
     create_notification(db, appointment.barber_id, 'appointment_cancelled', f"{user.name}'s appointment was cancelled.")
     db.commit()
     return {"message": 'Appointment cancelled successfully.'}

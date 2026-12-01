@@ -2,19 +2,19 @@
 
 FastAPI JSON API for the operations exposed by the Laravel application's `routes/web.php`. Routes, request fields, response fields, messages, and the physical database schema use English names. Spanish aliases are not accepted. The Laravel application is not modified.
 
-The API uses a separate database. SQLite is the default (`bladebarber.db`); schema changes are managed with Alembic. PostgreSQL on Supabase and MySQL are also supported through `DATABASE_URL`.
+The API uses Supabase PostgreSQL via `DATABASE_URL`; schema changes are managed with Alembic. SQLite remains available for local-only development by setting a SQLite `DATABASE_URL`.
 
 ```text
-# Supabase: use the Session Pooler URL from the dashboard and require SSL.
-postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=require
+# Supabase Session Pooler for an IPv4-only persistent backend.
+DATABASE_URL=postgresql://postgres.<project-ref>:<percent-encoded-password>@<pooler-host>:5432/postgres
 
-# MySQL
-mysql+pymysql://username:password@localhost:3306/bladebarber_api
+# Alembic migration URL; use the same Session Pooler URI when Direct IPv6 is unavailable.
+DIRECT_URL=postgresql://postgres.<project-ref>:<percent-encoded-password>@<pooler-host>:5432/postgres
 ```
 
-Install the matching database driver with `pip install -e ".[postgres]"` or `pip install -e ".[mysql]"`. `postgres://` and `postgresql://` URLs are normalized to Psycopg 3. Keep the connection string in the server's `.env`; never put database credentials in Android or source control. The API database does not import existing Laravel records.
+The backend uses Psycopg 3 and requires TLS for PostgreSQL connections. In this configuration both URLs use the Shared Session Pooler, which is IPv4-compatible and supports this persistent API and Alembic migrations. `DIRECT_URL` is the application's Alembic override name; it does not require Supabase's IPv6-only Direct endpoint. Copy the pooler host and username exactly from the Supabase dashboard; do not infer them from the project region. URL-encode special characters in the database password. Keep both URLs in `backend/.env`; never put database credentials in Android or source control. For serverless deployments, the Transaction Pooler uses port 6543 and requires prepared statements to be disabled. MySQL remains an optional driver (`pip install -e ".[mysql]"`).
 
-`alembic upgrade head` applies the English-schema migration to an existing API database. It renames tables and columns in place and translates supported stored enum values, preserving existing records. Keep the historical migration revisions unchanged.
+`alembic upgrade head` creates the API schema in Supabase and applies the English-schema migration. The existing local SQLite database is not copied automatically; use a deliberate data-import process if existing records are required. Keep historical migration revisions unchanged.
 
 ## Local setup
 
@@ -27,7 +27,21 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset.
+
 Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
+
+## Optional sample data
+
+To create generic admin, barber, and client accounts plus two sample services and base shop/loyalty settings, set three different passwords of at least 12 characters in `backend/.env`:
+
+```text
+BLADEBARBER_INITIAL_ADMIN_PASSWORD=
+BLADEBARBER_INITIAL_BARBER_PASSWORD=
+BLADEBARBER_INITIAL_CLIENT_PASSWORD=
+```
+
+Then run `python -m app.seed` from the `backend` directory. The seed is repeatable, does not overwrite existing account passwords, and does not create appointments or an expiring active queue. Passwords are never printed; do not commit `.env`.
 
 For production, set a unique `JWT_SECRET_KEY` of at least 32 characters, `APP_ENV=production`, `DATABASE_URL`, and allowed origins in `CORS_ORIGINS`. Password recovery requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_PORT` defaults to 587, while `SMTP_USERNAME` and `SMTP_PASSWORD` are optional but must be provided together to authenticate. Delivery uses STARTTLS. Keep provider credentials in `backend/.env`, never in Android or source control. With incomplete SMTP configuration, every syntactically valid recovery request returns `503`, regardless of whether the address exists.
 
@@ -63,6 +77,7 @@ Password recovery uses `POST /auth/password/forgot` with `{"email":"client@examp
 | Authentication | `GET, POST /auth/login`; `POST /auth/register`; `POST /auth/password/forgot`; `GET /auth/password/reset/{token}`; `POST /auth/password/reset`; `POST /auth/logout` |
 | Client | `GET /client/dashboard`; `GET /barbers/{barber_id}/availability`; `POST /appointments`; `GET, PUT /appointments/{appointment_id}/reschedule`; `GET /appointments/available-slots`; `PATCH /appointments/{appointment_id}/cancel`; `GET /appointments/occupied-slots` |
 | Queue, reviews, offers, loyalty | `POST /queue/join`; `DELETE /queue/leave`; `GET, POST /reviews/appointments/{appointment_id}`; `GET /barbers/{barber_id}/reviews`; `GET /promotions/active`; `GET /loyalty/me` |
+| Games and rewards | `GET /games/barber-slice/status`; `POST /games/barber-slice/rounds`; `POST /games/barber-slice/rounds/{round_id}/finish`; `GET /games/barber-slots/status`; `POST /games/barber-slots/spin`; `GET /game-rewards` |
 | Posts and notifications | `POST /posts`; `PUT, DELETE /posts/{id}`; `GET /notifications`; `PATCH /notifications/read-all`; `PATCH /notifications/{id}/read` |
 | Administration | `GET /admin/dashboard`; `PUT /admin/profile`, `/admin/password`, `/admin/schedules`, `/admin/barbershop`, `/admin/loyalty/configuration`; `POST /admin/barbers`, `/admin/services`, `/admin/queue/configuration`, `/admin/promotions`, `/admin/loyalty/{client_id}/redeem`, `/admin/inventory`, `/admin/inventory/{id}/stock-in`, `/admin/inventory/{id}/stock-out`, `/admin/inventory/{id}/adjust`, `/admin/expenses`, `/admin/commissions/configuration`, `/admin/commissions/calculate`; `PATCH /admin/barbers/{id}/status`, `/admin/barbershop/status`, `/admin/availability-notices/{id}/respond`, `/admin/promotions/{id}/status`; `POST /admin/queue/deactivate`; `GET /admin/barber-history`, `/admin/loyalty`, `/admin/reports`, `/admin/income`, `/admin/inventory`, `/admin/inventory/{id}/movements`, `/admin/expenses`, `/admin/commissions`; `PUT /admin/promotions/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`; `DELETE /admin/services/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`, `/admin/commissions/configuration/{id}` |
 | Barber | `GET /barber/dashboard`, `/barber/schedule`, `/barber/team`, `/barber/appointments/to-serve`, `/barber/queue`, `/barber/history`; `PUT /barber/profile`, `/barber/password`; `DELETE /barber/posts/{id}`, `/barber/appointments/{appointment_id}`; `PATCH /barber/appointments/{appointment_id}/status`, `/barber/appointments/{id}/reschedule`; `POST /barber/appointments/{id}/complete`, `/barber/queue/{id}/start`, `/barber/queue/{id}/finish`, `/barber/queue/{id}/cancel`, `/barber/services`, `/barber/lunch-blocks`, `/barber/availability-notices` |
@@ -97,7 +112,27 @@ All paths below are relative to the API base URL. Send JSON unless the endpoint 
 | `GET /barber/history` | Optional ISO `start_date`, `end_date`, `page` (1-based; 15 per page) | `data`, `page`, `per_page`, `total`, `stats` |
 | `DELETE /barber/posts/{id}` | None | `message`; only the post owner can delete it |
 
-Appointment objects include `appointment_id`, `appointment_date`, `appointment_time`, `status`, `client_id`, `client`, `barber_id`, `barber`, `services`, `total`, and `duration_minutes`.
+Appointment objects include `appointment_id`, `appointment_date`, `appointment_time`, `status`, `client_id`, `client`, `barber_id`, `barber`, `services`, `subtotal`, `discount`, `total`, and `duration_minutes`. `POST /appointments` accepts an optional `game_reward_id`.
+
+### Barber Slice game and rewards
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /games/barber-slice/status` | None | `played_today`, `round_state`, `score`, `won`, `target_score`, `reward_amount`, `active_round`, and available `rewards` |
+| `POST /games/barber-slice/rounds` | None | A server-generated daily round with `round_id`, `duration_ms`, `target_score`, `elapsed_ms`, and barber-tool/foam `objects` |
+| `POST /games/barber-slice/rounds/{round_id}/finish` | `{"hits":[{"object_id":"…","elapsed_ms":1234}]}` | Server-calculated `score`, `target_score`, `won`, and optional `reward` |
+| `GET /game-rewards` | None | The authenticated client's unexpired, unredeemed rewards |
+
+Clients can play once per day. Reaching the server-defined target score awards a 2,000 COP reward that expires after seven days. The finish request reports individual object hits; the API validates each object and hit time and calculates the score itself. To reserve a reward for a booking, include its `game_reward_id` in `POST /appointments`; the appointment response reports `subtotal`, `discount`, and `total`. Cancelling the appointment releases an unredeemed reward, while completing the appointment applies the discount to its payment.
+
+### Barber Slot Machine
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /games/barber-slots/status` | None | `spins_limit`, `spins_used`, `spins_remaining`, today's `spins`, and available `rewards` |
+| `POST /games/barber-slots/spin` | None | Server-generated 3×5 `symbols`, `spin_number`, `spins_remaining`, optional `reward`, and available `rewards` |
+
+Clients get three free spins per day, resetting at midnight in Colombia. The API generates and stores every board, and awards at most one bonus per spin based on the best horizontal run: 3 matching adjacent symbols earn 2,000 COP, 4 earn 4,000 COP, and 5 earn 8,000 COP. Each reward expires after seven days and can be applied to an appointment with `game_reward_id`. Spins do not use bets, purchased credits, or real-money wagering.
 
 ### Notifications
 

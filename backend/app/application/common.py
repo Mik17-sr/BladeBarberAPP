@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.models import (
     Appointment,
+    GameReward,
     Service,
     User,
     appointment_services,
@@ -49,6 +50,11 @@ def appointment_payload(db: Session, appointment: Appointment) -> dict:
     services = services_for_appointment(db, appointment.appointment_id)
     client = db.get(User, appointment.client_id)
     barber = db.get(User, appointment.barber_id)
+    subtotal = sum((service.price for service in services), Decimal("0"))
+    reward = db.scalar(select(GameReward).where(
+        GameReward.appointment_id == appointment.appointment_id,
+    ))
+    discount = min(reward.amount, subtotal) if reward else Decimal("0")
     return {
         'appointment_id': appointment.appointment_id,
         'appointment_date': appointment.appointment_date.isoformat(),
@@ -59,9 +65,17 @@ def appointment_payload(db: Session, appointment: Appointment) -> dict:
         'barber_id': appointment.barber_id,
         'barber': public_user(barber) if barber else None,
         'services': [service_payload(service) for service in services],
-        "total": float(sum((service.price for service in services), Decimal("0"))),
+        "subtotal": float(subtotal),
+        "discount": float(discount),
+        "total": float(subtotal - discount),
         'duration_minutes': sum(service.duration_minutes for service in services),
     }
+
+
+def release_game_reward(db: Session, appointment_id: int) -> None:
+    reward = db.scalar(select(GameReward).where(GameReward.appointment_id == appointment_id))
+    if reward and reward.redeemed_at is None:
+        reward.appointment_id = None
 
 
 def require_record(record, detail: str = 'Record not found.'):

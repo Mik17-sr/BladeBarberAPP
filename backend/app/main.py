@@ -9,6 +9,7 @@ from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.barber import router as barber_router
 from app.api.routes.client import router as client_router
+from app.api.routes.games import router as games_router
 from app.api.routes.shared import router as shared_router
 from app.core.config import settings
 
@@ -32,6 +33,7 @@ if settings.allowed_origins:
 
 app.include_router(auth_router)
 app.include_router(client_router)
+app.include_router(games_router)
 app.include_router(shared_router)
 app.include_router(barber_router)
 app.include_router(admin_router)

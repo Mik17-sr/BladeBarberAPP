@@ -1,16 +1,20 @@
 import smtplib
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url
+from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url, utc_now
 from app.core.config import settings
 from app.core.security import hash_password, hash_token
 from app.infrastructure.models import (
     Administrator,
     Appointment,
     Barber,
+    BarberGameRound,
+    BarberSlotSpin,
+    GameReward,
     LunchBreak,
     Notification,
     PasswordReset,
@@ -33,6 +37,20 @@ def test_postgres_urls_use_psycopg_driver():
     assert normalize_database_url(url.replace("postgresql://", "postgres://", 1)).startswith(
         "postgresql+psycopg://"
     )
+
+
+def test_supabase_transaction_pooler_url_uses_ssl_and_disables_pgbouncer_option():
+    url = (
+        "postgresql://postgres.project:p%40ssword@pooler.example:6543/postgres"
+        "?pgbouncer=true"
+    )
+
+    normalized = normalize_database_url(url)
+
+    assert normalized.startswith("postgresql+psycopg://")
+    assert "pgbouncer" not in normalized
+    assert "sslmode=require" in normalized
+    assert "p%40ssword" in normalized
 
 
 @pytest.fixture
@@ -95,13 +113,9 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("POST", "/auth/register"), ("POST", "/auth/password/forgot"),
         ("GET", "/auth/password/reset/{token}"), ("POST", "/auth/password/reset"),
         ("POST", "/auth/logout"),
-<<<<<<< HEAD
         ("GET", "/client/dashboard"), ("GET", "/client/profile"),
         ("PUT", "/client/profile"), ("PUT", "/client/password"),
         ("GET", "/queue/me"), ("GET", "/barbers/{barber_id}/availability"),
-=======
-        ("GET", "/client/dashboard"), ("GET", "/barbers/{barber_id}/availability"),
->>>>>>> main
         ("POST", "/appointments"),
         ("GET", "/appointments/{appointment_id}/reschedule"),
         ("PUT", "/appointments/{appointment_id}/reschedule"),
@@ -112,8 +126,11 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("POST", "/reviews/appointments/{appointment_id}"),
         ("GET", "/barbers/{barber_id}/reviews"),
         ("GET", "/appointments/occupied-slots"), ("GET", "/promotions/active"),
+        ("GET", "/games/barber-slice/status"), ("GET", "/game-rewards"),
+        ("GET", "/games/barber-slots/status"), ("POST", "/games/barber-slots/spin"),
+        ("POST", "/games/barber-slice/rounds"),
+        ("POST", "/games/barber-slice/rounds/{round_id}/finish"),
         ("GET", "/loyalty/me"),
-<<<<<<< HEAD
         ("GET", "/posts"), ("POST", "/posts"),
         ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
         ("GET", "/notifications"), ("PATCH", "/notifications/read-all"),
@@ -126,16 +143,6 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("DELETE", "/admin/services/{id}"), ("GET", "/admin/dashboard"),
         ("GET", "/admin/availability-notices"),
         ("GET", "/admin/queue/configuration"),
-=======
-        ("POST", "/posts"), ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
-        ("GET", "/notifications"), ("PATCH", "/notifications/read-all"),
-        ("PATCH", "/notifications/{id}/read"),
-        ("PUT", "/admin/profile"), ("PUT", "/admin/password"),
-        ("POST", "/admin/barbers"), ("PATCH", "/admin/barbers/{id}/status"),
-        ("PUT", "/admin/schedules"), ("PATCH", "/admin/barbershop/status"),
-        ("PUT", "/admin/barbershop"), ("POST", "/admin/services"),
-        ("DELETE", "/admin/services/{id}"), ("GET", "/admin/dashboard"),
->>>>>>> main
         ("POST", "/admin/queue/configuration"), ("POST", "/admin/queue/deactivate"),
         ("PATCH", "/admin/availability-notices/{id}/respond"),
         ("POST", "/admin/promotions"), ("PUT", "/admin/promotions/{id}"),
@@ -150,7 +157,6 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("GET", "/admin/inventory/{id}/movements"),
         ("GET", "/admin/expenses"), ("POST", "/admin/expenses"),
         ("PUT", "/admin/expenses/{id}"), ("DELETE", "/admin/expenses/{id}"),
-<<<<<<< HEAD
         ("GET", "/admin/commissions"), ("GET", "/admin/commissions/configuration"),
         ("POST", "/admin/commissions/configuration"),
         ("DELETE", "/admin/commissions/configuration/{id}"),
@@ -158,13 +164,6 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("GET", "/barber/dashboard"), ("PUT", "/barber/profile"),
         ("GET", "/barber/profile"), ("PUT", "/barber/password"),
         ("DELETE", "/barber/posts/{id}"), ("GET", "/barber/shop"),
-=======
-        ("GET", "/admin/commissions"), ("POST", "/admin/commissions/configuration"),
-        ("DELETE", "/admin/commissions/configuration/{id}"),
-        ("POST", "/admin/commissions/calculate"),
-        ("GET", "/barber/dashboard"), ("PUT", "/barber/profile"),
-        ("PUT", "/barber/password"), ("DELETE", "/barber/posts/{id}"),
->>>>>>> main
         ("GET", "/barber/schedule"),
         ("PATCH", "/barber/appointments/{appointment_id}/status"),
         ("DELETE", "/barber/appointments/{appointment_id}"),
@@ -192,7 +191,6 @@ def test_routes_are_english_and_complete(client: TestClient):
     assert {"appointment_date", "barber_id", "appointment_id"} <= slot_parameters
 
 
-<<<<<<< HEAD
 def test_client_profile_update_and_password_change_revoke_session(client: TestClient):
     token = register_and_login(client)
     headers = {"Authorization": f"Bearer {token}"}
@@ -242,8 +240,6 @@ def test_client_queue_status_is_empty_before_joining(client: TestClient):
     assert response.json() == {"active": False, "entry": None}
 
 
-=======
->>>>>>> main
 def test_english_routes_accept_english_fields_and_return_english_fields(client: TestClient):
     invalid = client.post("/auth/register", json={
         "name": "English Client",
@@ -486,6 +482,210 @@ def test_client_can_book_and_cancel_appointment(client: TestClient):
     response = client.patch(f"/appointments/{appointment_id}/cancel", headers=headers)
     assert response.status_code == 200
     assert response.json()["message"] == "Appointment cancelled successfully."
+
+
+def test_barber_slice_uses_a_daily_server_scored_round_and_issues_one_reward(client: TestClient):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    started = client.post("/games/barber-slice/rounds", headers=headers)
+    assert started.status_code == 201, started.text
+    game_round = started.json()
+    assert len(game_round["objects"]) == 17
+    assert all(item["icon"] in {"✂️", "🪮", "💈", "🪒", "🧴", "🫧"} for item in game_round["objects"])
+    game_status = client.get("/games/barber-slice/status", headers=headers)
+    assert game_status.status_code == 200
+    assert game_status.json()["target_score"] == 8
+    assert game_status.json()["reward_amount"] == 2000
+
+    early_finish = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": []},
+    )
+    assert early_finish.status_code == 409
+
+    db = SessionLocal()
+    try:
+        stored_round = db.get(BarberGameRound, game_round["round_id"])
+        stored_round.started_at = utc_now() - timedelta(seconds=30)
+        db.commit()
+    finally:
+        db.close()
+
+    targets = [item for item in game_round["objects"] if item["kind"] == "herramienta"][:8]
+    result = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": [
+            {
+                "object_id": item["object_id"],
+                "elapsed_ms": item["spawn_ms"] + item["duration_ms"] // 2,
+            }
+            for item in targets
+        ]},
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["score"] == 8
+    assert result.json()["won"] is True
+    reward_id = result.json()["reward"]["reward_id"]
+    assert result.json()["reward"]["amount"] == 2000
+
+    repeated = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": []},
+    )
+    assert repeated.status_code == 200
+    assert repeated.json()["reward"]["reward_id"] == reward_id
+    assert client.post("/games/barber-slice/rounds", headers=headers).status_code == 409
+    available = client.get("/game-rewards", headers=headers)
+    assert available.status_code == 200
+    assert [row["reward_id"] for row in available.json()] == [reward_id]
+
+
+def test_barber_slots_allow_three_daily_spins_and_award_only_the_best_row(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    grids = iter([
+        [
+            ["scissors", "scissors", "scissors", "comb", "razor"],
+            ["comb", "comb", "comb", "comb", "comb"],
+            ["razor", "razor", "razor", "razor", "soap"],
+        ],
+        [
+            ["scissors", "scissors", "razor", "soap", "brush"],
+            ["comb", "razor", "soap", "brush", "mustache"],
+            ["razor", "soap", "brush", "mustache", "clippers"],
+        ],
+        [
+            ["scissors", "scissors", "scissors", "scissors", "comb"],
+            ["comb", "razor", "soap", "brush", "mustache"],
+            ["razor", "soap", "brush", "mustache", "clippers"],
+        ],
+    ])
+    monkeypatch.setattr("app.api.routes.games._new_slot_grid", lambda: next(grids))
+
+    first = client.post("/games/barber-slots/spin", headers=headers)
+    assert first.status_code == 201, first.text
+    first_spin = first.json()
+    assert first_spin["spin_number"] == 1
+    assert first_spin["spins_remaining"] == 2
+    assert first_spin["reward"]["amount"] == 8000
+    assert len(first_spin["rewards"]) == 1
+
+    second = client.post("/games/barber-slots/spin", headers=headers)
+    assert second.status_code == 201, second.text
+    assert second.json()["spin_number"] == 2
+    assert second.json()["reward"] is None
+
+    third = client.post("/games/barber-slots/spin", headers=headers)
+    assert third.status_code == 201, third.text
+    assert third.json()["spin_number"] == 3
+    assert third.json()["spins_remaining"] == 0
+    assert third.json()["reward"]["amount"] == 4000
+
+    exhausted = client.post("/games/barber-slots/spin", headers=headers)
+    assert exhausted.status_code == 409
+    game_status = client.get("/games/barber-slots/status", headers=headers)
+    assert game_status.status_code == 200
+    assert game_status.json()["spins_used"] == 3
+    assert game_status.json()["spins_remaining"] == 0
+    assert [spin["spin_number"] for spin in game_status.json()["spins"]] == [1, 2, 3]
+    assert len(game_status.json()["rewards"]) == 2
+
+    db = SessionLocal()
+    try:
+        assert db.query(BarberSlotSpin).count() == 3
+    finally:
+        db.close()
+
+
+def test_game_reward_is_reserved_released_on_cancel_and_applied_to_payment(client: TestClient):
+    client_token = register_and_login(client)
+    client_headers = {"Authorization": f"Bearer {client_token}"}
+    client_db = SessionLocal()
+    try:
+        client_id = client_db.query(User).filter_by(username="test_client").one().user_id
+        barber_user = User(
+            name="Reward Barber",
+            email="reward_barber@example.com",
+            username="reward_barber",
+            password_hash=hash_password("password123"),
+            role="barber",
+            is_active=True,
+        )
+        service = Service(name="Reward haircut", price=5000, duration_minutes=30)
+        reward = GameReward(
+            client_id=client_id,
+            amount=Decimal("2000"),
+            expires_at=utc_now() + timedelta(days=7),
+        )
+        client_db.add_all([barber_user, service, reward])
+        client_db.flush()
+        client_db.add(Barber(barber_id=barber_user.user_id))
+        barber_id, service_id, reward_id = barber_user.user_id, service.service_id, reward.id
+        client_db.commit()
+    finally:
+        client_db.close()
+
+    def book(time_value: str):
+        return client.post("/appointments", headers=client_headers, json={
+            "barber_id": barber_id,
+            "appointment_date": (date.today() + timedelta(days=1)).isoformat(),
+            "appointment_time": time_value,
+            "services": [service_id],
+            "game_reward_id": reward_id,
+        })
+
+    appointment_response = book("16:00")
+    assert appointment_response.status_code == 201, appointment_response.text
+    appointment = appointment_response.json()["appointment"]
+    appointment_id = appointment["appointment_id"]
+    assert appointment["subtotal"] == 5000
+    assert appointment["discount"] == 2000
+    assert appointment["total"] == 3000
+    assert book("17:00").status_code == 409
+
+    cancelled = client.patch(f"/appointments/{appointment_id}/cancel", headers=client_headers)
+    assert cancelled.status_code == 200
+    client_db = SessionLocal()
+    try:
+        assert client_db.get(GameReward, reward_id).appointment_id is None
+    finally:
+        client_db.close()
+
+    appointment_response = book("17:00")
+    assert appointment_response.status_code == 201, appointment_response.text
+    appointment_id = appointment_response.json()["appointment"]["appointment_id"]
+    barber_login = client.post("/auth/login", json={
+        "username": "reward_barber",
+        "password": "password123",
+    })
+    barber_headers = {"Authorization": f"Bearer {barber_login.json()['access_token']}"}
+    confirmed = client.patch(
+        f"/barber/appointments/{appointment_id}/status",
+        headers=barber_headers,
+        json={"status": "confirmed"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    completed = client.post(
+        f"/barber/appointments/{appointment_id}/complete",
+        headers=barber_headers,
+        json={"payment_method": "Cash"},
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["subtotal"] == 5000
+    assert completed.json()["discount"] == 2000
+    assert completed.json()["amount"] == 3000
+    client_db = SessionLocal()
+    try:
+        assert client_db.query(Payment).filter_by(appointment_id=appointment_id).one().amount == 3000
+        assert client_db.get(GameReward, reward_id).redeemed_at is not None
+    finally:
+        client_db.close()
 
 
 def test_admin_inventory_tracks_stock_movements(client: TestClient):

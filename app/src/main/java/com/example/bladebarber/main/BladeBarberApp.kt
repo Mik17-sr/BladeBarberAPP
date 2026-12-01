@@ -1,10 +1,21 @@
 package com.example.bladebarber.main
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -12,13 +23,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.bladebarber.BuildConfig
+import com.example.bladebarber.R
 import com.example.bladebarber.core.di.AppContainer
 import com.example.bladebarber.core.di.AppViewModelFactory
 import com.example.bladebarber.core.error.AppException
@@ -39,6 +56,22 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun BladeBarberApp(container: AppContainer) {
+    val context = LocalContext.current
+    val localNetworkRequired = remember {
+        Build.VERSION.SDK_INT >= 37 && usesLocalNetworkEndpoint(BuildConfig.API_BASE_URL)
+    }
+    var localNetworkGranted by remember(localNetworkRequired) {
+        mutableStateOf(
+            !localNetworkRequired ||
+                context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        localNetworkGranted = granted
+    }
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -48,11 +81,34 @@ fun BladeBarberApp(container: AppContainer) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { padding ->
-            NavHost(
-                navController = navController,
-                startDestination = "login",
-                modifier = Modifier.padding(padding)
-            ) {
+            if (localNetworkRequired && !localNetworkGranted) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(stringResource(R.string.local_network_access_title))
+                    Text(
+                        stringResource(R.string.local_network_access_message),
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                    Button(
+                        onClick = {
+                            localNetworkPermissionLauncher.launch(
+                                Manifest.permission.ACCESS_LOCAL_NETWORK
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.local_network_access_button))
+                    }
+                }
+            } else {
+                NavHost(
+                    navController = navController,
+                    startDestination = "login",
+                    modifier = Modifier.padding(padding)
+                ) {
                 composable("login") {
                     val viewModel: LoginViewModel = viewModel(factory = factory)
                     LoginRoute(
@@ -141,6 +197,24 @@ fun BladeBarberApp(container: AppContainer) {
             }
         }
     }
+}
+}
+
+private fun usesLocalNetworkEndpoint(baseUrl: String): Boolean {
+    val host = Uri.parse(baseUrl).host?.lowercase() ?: return false
+    if (host == "localhost" || host == "10.0.2.2" || host == "::1" ||
+        host.endsWith(".local") || host.endsWith(".lan") || host.startsWith("fe80:")
+    ) {
+        return true
+    }
+
+    val octets = host.split('.').map { it.toIntOrNull() ?: return false }
+    if (octets.size != 4 || octets.any { it !in 0..255 }) return false
+    return octets[0] == 10 ||
+        (octets[0] == 192 && octets[1] == 168) ||
+        (octets[0] == 172 && octets[1] in 16..31) ||
+        octets[0] == 127 ||
+        (octets[0] == 169 && octets[1] == 254)
 }
 
 private fun dashboardRoute(session: AuthSession): String = when (session.user.role) {

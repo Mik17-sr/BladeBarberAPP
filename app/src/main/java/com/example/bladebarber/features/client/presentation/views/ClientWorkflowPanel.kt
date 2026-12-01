@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,9 +37,11 @@ import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
+import com.example.bladebarber.R
 import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.models.AppointmentDto
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
+import com.example.bladebarber.features.client.data.models.GameRewardDto
 import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
@@ -65,6 +68,9 @@ fun ClientWorkflowPanel(
     var appointmentDate by remember { mutableStateOf("") }
     var appointmentTime by remember { mutableStateOf("") }
     var availableSlots by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var gameRewards by remember { mutableStateOf<List<GameRewardDto>>(emptyList()) }
+    var selectedGameRewardId by remember { mutableStateOf<Int?>(null) }
+    var gameHitTimes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selectedAppointmentId by remember { mutableStateOf<Int?>(null) }
     var postContent by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf("") }
@@ -94,6 +100,12 @@ fun ClientWorkflowPanel(
                     profilePhone = user?.get("phone")?.toString().orEmpty()
                 }
                 "fila" -> data = api.myQueueEntry() + mapOf("queue_active" to api.getDashboard().queueActive)
+                "agenda" -> {
+                    dashboard = api.getDashboard()
+                    gameRewards = api.availableGameRewards()
+                    data = dashboard
+                }
+                "juegos" -> gameRewards = api.availableGameRewards()
                 "promociones" -> data = api.activePromotions()
                 "fidelidad" -> data = api.myLoyalty()
                 "notificaciones" -> data = sharedApi.notifications()
@@ -217,6 +229,34 @@ fun ClientWorkflowPanel(
                     }
                 }
                 SectionCard("Reservar cita") {
+                    if (gameRewards.isNotEmpty()) {
+                        SectionCard(stringResource(R.string.game_booking_reward_title)) {
+                            Text(
+                                stringResource(R.string.game_booking_reward_description),
+                                color = BladeTextSecondary
+                            )
+                            FilterChip(
+                                selected = selectedGameRewardId == null,
+                                onClick = { selectedGameRewardId = null },
+                                label = { Text(stringResource(R.string.game_booking_no_reward)) }
+                            )
+                            gameRewards.forEach { reward ->
+                                FilterChip(
+                                    selected = selectedGameRewardId == reward.id,
+                                    onClick = { selectedGameRewardId = reward.id },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                R.string.game_booking_apply_reward,
+                                                reward.amount,
+                                                reward.expiresAt.take(10)
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
                     FormField("IDs de servicios, separados por coma", serviceIds) { serviceIds = it }
                     FormField("ID del barbero", barberId) { barberId = it }
                     FormField("Fecha (AAAA-MM-DD)", appointmentDate) { appointmentDate = it }
@@ -262,9 +302,10 @@ fun ClientWorkflowPanel(
                                             "services" to ids,
                                             "barber_id" to barber,
                                             "appointment_date" to appointmentDate,
-                                            "appointment_time" to appointmentTime
+                                            "appointment_time" to appointmentTime,
+                                            "game_reward_id" to selectedGameRewardId
                                         )
-                                    )
+                                    ).also { selectedGameRewardId = null }
                                 }
                             }
                         },
@@ -419,6 +460,26 @@ fun ClientWorkflowPanel(
                 ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
             }
             "promociones" -> DataList(data)
+            "juegos" -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                BarberSliceGamePanel(
+                    api = api,
+                    hitTimes = gameHitTimes,
+                    onHitTimesChanged = { gameHitTimes = it },
+                    showRewards = false,
+                    onRewardsChanged = { gameRewards = it }
+                )
+                BarberSlotGamePanel(
+                    api = api,
+                    onRewardsChanged = { gameRewards = it }
+                )
+                SectionCard(stringResource(R.string.game_rewards_title)) {
+                    if (gameRewards.isEmpty()) {
+                        Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary)
+                    } else {
+                        gameRewards.forEach { RewardRow(it) }
+                    }
+                }
+            }
             "fidelidad" -> {
                 val loyalty = data as? Map<*, *>
                 SectionCard("Mi tarjeta de fidelidad") {
@@ -455,7 +516,20 @@ private fun AppointmentCard(
     SectionCard("${appointment.date} · ${appointment.time}") {
         Text("Barbero: ${appointment.barber?.name ?: "No asignado"}", color = BladeTextPrimary)
         Text("Servicios: ${appointment.services.joinToString { it.name }}", color = BladeTextSecondary)
-        Text("Total: ${appointment.total} · Estado: ${appointment.status}", color = BladeTextPrimary)
+        if (appointment.discount > 0) {
+            Text(
+                stringResource(
+                    R.string.appointment_reward_discount,
+                    appointment.discount,
+                    appointment.subtotal
+                ),
+                color = BladeSuccess
+            )
+        }
+        Text(
+            stringResource(R.string.appointment_total_status, appointment.total, appointment.status),
+            color = BladeTextPrimary
+        )
         if (appointment.status == "pending" || appointment.status == "confirmed") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 onCancel?.let { OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) { Text("Cancelar") } }
