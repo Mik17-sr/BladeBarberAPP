@@ -37,7 +37,8 @@ interface ClientApi {
     suspend fun availableSlots(
         @Query("appointment_date") date: String,
         @Query("barber_id") barberId: Int,
-        @Query("appointment_id") appointmentId: Int? = null
+        @Query("appointment_id") appointmentId: Int? = null,
+        @Query("duration_minutes") durationMinutes: Int = 30
     ): List<Map<String, Any?>>
 
     @POST("appointments")

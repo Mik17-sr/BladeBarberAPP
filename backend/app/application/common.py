@@ -10,6 +10,7 @@ from app.infrastructure.models import (
     GameReward,
     Service,
     User,
+    WaitlistEntry,
     appointment_services,
 )
 
@@ -101,6 +102,22 @@ def time_overlaps(start: time, duration: int, other_start: time, other_duration:
     start_minutes = start.hour * 60 + start.minute
     other_minutes = other_start.hour * 60 + other_start.minute
     return start_minutes < other_minutes + other_duration and start_minutes + duration > other_minutes
+
+
+def reorder_queue(db: Session) -> None:
+    db.flush()
+    active_entries = db.scalars(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.status.in_(("waiting", "assigned", "in_service")))
+        .order_by(
+            (WaitlistEntry.status != "in_service"),
+            WaitlistEntry.created_at,
+            WaitlistEntry.queue_entry_id,
+        )
+        .with_for_update()
+    ).all()
+    for position, entry in enumerate(active_entries, start=1):
+        entry.position = position
 
 
 def serialize_model(record) -> dict:

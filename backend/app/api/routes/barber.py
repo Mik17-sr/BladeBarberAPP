@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -12,6 +13,7 @@ from app.application.common import (
     create_notification,
     get_services,
     public_user,
+    reorder_queue,
     release_game_reward,
     require_record,
     serialize_model,
@@ -49,6 +51,7 @@ from app.infrastructure.models import (
 router = APIRouter(tags=["Barber"])
 barber_user = require_roles('barber')
 prefixed = APIRouter(prefix="/barber", tags=["Barber"])
+BUSINESS_TIMEZONE = ZoneInfo("America/Bogota")
 
 
 def _barber_id(db: Session, user: User) -> int:
@@ -396,12 +399,40 @@ def queue(db: Session = Depends(get_db), user: User = Depends(barber_user)):
 @prefixed.post("/queue/{id}/start")
 def start_queue_service(id: int, db: Session = Depends(get_db), user: User = Depends(barber_user)):
     barber_id = _barber_id(db, user)
-    turn = require_record(db.get(WaitlistEntry, id), "Queue entry not found.")
+    db.scalar(
+        select(Barber).where(Barber.barber_id == barber_id).with_for_update()
+    )
+    turn = db.scalar(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.queue_entry_id == id)
+        .with_for_update()
+    )
+    turn = require_record(turn, "Queue entry not found.")
     if turn.status not in ('waiting', 'assigned'):
         raise HTTPException(status.HTTP_409_CONFLICT, 'This queue entry cannot be started.')
     if turn.barber_id is not None and turn.barber_id != barber_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Queue entry not found.")
-    now = datetime.now()
+    active_service = db.scalar(select(WaitlistEntry).where(
+        WaitlistEntry.barber_id == barber_id,
+        WaitlistEntry.status == "in_service",
+    ))
+    if active_service is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Finish the current service before starting another queue entry.",
+        )
+    next_turn = db.scalar(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.status.in_(("waiting", "assigned")))
+        .order_by(WaitlistEntry.created_at, WaitlistEntry.queue_entry_id)
+        .with_for_update()
+    )
+    if next_turn and next_turn.queue_entry_id != turn.queue_entry_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Serve the next queue entry first.",
+        )
+    now = datetime.now(BUSINESS_TIMEZONE).replace(tzinfo=None)
     appointment = Appointment(
         client_id=turn.client_id, barber_id=barber_id,
         appointment_date=date.today(), appointment_time=now.time().replace(second=0, microsecond=0),
@@ -417,6 +448,7 @@ def start_queue_service(id: int, db: Session = Depends(get_db), user: User = Dep
         )
     ])
     turn.barber_id, turn.appointment_id, turn.status = barber_id, appointment.appointment_id, 'in_service'
+    reorder_queue(db)
     db.commit()
     return {"message": "Service started.", 'appointment': appointment_payload(db, appointment)}
 
@@ -424,7 +456,15 @@ def start_queue_service(id: int, db: Session = Depends(get_db), user: User = Dep
 @prefixed.post("/queue/{id}/finish")
 def finish_queue_service(id: int, payload: dict, db: Session = Depends(get_db), user: User = Depends(barber_user)):
     barber_id = _barber_id(db, user)
-    turn = require_record(db.get(WaitlistEntry, id), "Queue entry not found.")
+    db.scalar(
+        select(Barber).where(Barber.barber_id == barber_id).with_for_update()
+    )
+    turn = db.scalar(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.queue_entry_id == id)
+        .with_for_update()
+    )
+    turn = require_record(turn, "Queue entry not found.")
     if turn.status != 'in_service':
         raise HTTPException(status.HTTP_409_CONFLICT, 'This queue entry is not in service.')
     if turn.barber_id != barber_id:
@@ -444,7 +484,7 @@ def finish_queue_service(id: int, payload: dict, db: Session = Depends(get_db), 
     appointment.status = 'completed'
     _complete_visit(db, appointment.client_id, False)
     turn.status = 'completed'
-    _reorder_queue(db)
+    reorder_queue(db)
     db.commit()
     return {"message": 'Service completed and payment recorded.', 'amount': float(total)}
 
@@ -452,7 +492,12 @@ def finish_queue_service(id: int, payload: dict, db: Session = Depends(get_db), 
 @prefixed.post("/queue/{id}/cancel")
 def cancel_queue_turn(id: int, db: Session = Depends(get_db), user: User = Depends(barber_user)):
     barber_id = _barber_id(db, user)
-    turn = require_record(db.get(WaitlistEntry, id), "Queue entry not found.")
+    turn = db.scalar(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.queue_entry_id == id)
+        .with_for_update()
+    )
+    turn = require_record(turn, "Queue entry not found.")
     if turn.status not in ('waiting', 'assigned', 'in_service'):
         raise HTTPException(status.HTTP_409_CONFLICT, "This queue entry is already closed.")
     if turn.barber_id is not None and turn.barber_id != barber_id:
@@ -466,17 +511,9 @@ def cancel_queue_turn(id: int, db: Session = Depends(get_db), user: User = Depen
             'Your queue service was cancelled by the barber.',
         )
     turn.status = 'no_show'
-    _reorder_queue(db)
+    reorder_queue(db)
     db.commit()
     return {"message": 'Queue entry cancelled due to a no-show.'}
-
-
-def _reorder_queue(db: Session):
-    active = db.scalars(select(WaitlistEntry).where(
-        WaitlistEntry.status.in_(['waiting', 'assigned'])
-    ).order_by(WaitlistEntry.created_at)).all()
-    for position, row in enumerate(active, 1):
-        row.position = position
 
 
 @prefixed.post("/services", status_code=status.HTTP_201_CREATED)

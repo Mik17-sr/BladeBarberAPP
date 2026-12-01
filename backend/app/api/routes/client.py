@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -19,6 +20,7 @@ from app.application.common import (
     create_notification,
     get_services,
     public_user,
+    reorder_queue,
     release_game_reward,
     require_record,
     service_payload,
@@ -30,6 +32,7 @@ from app.infrastructure.database import get_db, utc_now
 from app.infrastructure.models import (
     ApiToken,
     Barber,
+    BarbershopSettings,
     LunchBreak,
     Appointment,
     Client,
@@ -53,6 +56,9 @@ from app.infrastructure.models import (
 
 router = APIRouter(tags=["Client"])
 client_user = require_roles('client')
+BUSINESS_TIMEZONE = ZoneInfo("America/Bogota")
+ACTIVE_APPOINTMENT_STATUSES = ("pending", "confirmed", "rescheduled")
+ACTIVE_QUEUE_STATUSES = ("waiting", "assigned", "in_service")
 
 
 def _client_id(db: Session, user: User) -> int:
@@ -62,18 +68,82 @@ def _client_id(db: Session, user: User) -> int:
     return client.client_id
 
 
-def _working_slots() -> list[time]:
-    result = []
-    cursor = datetime.combine(date.today(), time(8))
-    closing = datetime.combine(date.today(), time(20))
-    while cursor < closing:
-        result.append(cursor.time())
-        cursor += timedelta(minutes=30)
-    return result
-
-
 def _duration(db: Session, appointment: Appointment) -> int:
     return sum(s.duration_minutes for s in services_for_appointment(db, appointment.appointment_id)) or 30
+
+
+def _available_booking_slots(
+    db: Session,
+    barber_id: int,
+    appointment_date: date,
+    duration_minutes: int,
+    exclude_appointment_id: int | None = None,
+) -> list[time]:
+    if duration_minutes < 1:
+        return []
+
+    shop = db.scalar(select(BarbershopSettings).limit(1))
+    opening = shop.opening_time if shop else time(8)
+    closing = shop.closing_time if shop else time(20)
+    if shop and not shop.is_open:
+        return []
+
+    barber_schedules = db.scalars(
+        select(Schedule).where(Schedule.barber_id == barber_id)
+    ).all()
+    weekday_schedules = [
+        schedule for schedule in barber_schedules
+        if schedule.weekday == appointment_date.isoweekday()
+    ]
+    if barber_schedules and not weekday_schedules:
+        return []
+    intervals = (
+        [(schedule.start_time, schedule.end_time) for schedule in weekday_schedules]
+        if weekday_schedules else [(opening, closing)]
+    )
+
+    lunch_breaks = db.scalars(select(LunchBreak).where(
+        LunchBreak.barber_id == barber_id,
+        LunchBreak.date == appointment_date,
+    )).all()
+    appointments = db.scalars(select(Appointment).where(
+        Appointment.barber_id == barber_id,
+        Appointment.appointment_date == appointment_date,
+        Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES),
+        Appointment.appointment_id != exclude_appointment_id
+        if exclude_appointment_id is not None else Appointment.appointment_id > 0,
+    )).all()
+
+    now = datetime.now(BUSINESS_TIMEZONE).replace(tzinfo=None)
+    result: list[time] = []
+    for schedule_start, schedule_end in intervals:
+        interval_start = max(opening, schedule_start)
+        interval_end = min(closing, schedule_end)
+        cursor = datetime.combine(appointment_date, interval_start)
+        end = datetime.combine(appointment_date, interval_end)
+        while cursor + timedelta(minutes=duration_minutes) <= end:
+            slot = cursor.time()
+            slot_end = (cursor + timedelta(minutes=duration_minutes)).time()
+            if appointment_date > now.date() or slot > now.time():
+                overlaps_lunch = any(
+                    time_overlaps(slot, duration_minutes, block.start_time,
+                                  int((datetime.combine(appointment_date, block.end_time) -
+                                       datetime.combine(appointment_date, block.start_time)).total_seconds() // 60))
+                    for block in lunch_breaks
+                )
+                overlaps_appointment = any(
+                    time_overlaps(
+                        slot,
+                        duration_minutes,
+                        appointment.appointment_time,
+                        _duration(db, appointment),
+                    )
+                    for appointment in appointments
+                )
+                if not overlaps_lunch and not overlaps_appointment:
+                    result.append(slot)
+            cursor += timedelta(minutes=30)
+    return result
 
 
 @router.get("/client/profile")
@@ -163,16 +233,40 @@ def my_queue_entry(
     db: Session = Depends(get_db),
     user: User = Depends(client_user),
 ):
+    client_id = _client_id(db, user)
+    now = utc_now()
+    active_config = db.scalar(select(QueueConfiguration).where(
+        QueueConfiguration.active.is_(True),
+        QueueConfiguration.start_date <= now,
+        QueueConfiguration.end_date >= now,
+    ))
+    queue_entries = db.scalars(select(WaitlistEntry).where(
+        WaitlistEntry.status.in_(ACTIVE_QUEUE_STATUSES)
+    )).all()
+    waiting_count = sum(
+        entry.status in ("waiting", "assigned") for entry in queue_entries
+    )
     entry = db.scalar(
         select(WaitlistEntry)
         .where(
-            WaitlistEntry.client_id == _client_id(db, user),
-            WaitlistEntry.status.in_(['waiting', 'assigned', 'in_service']),
+            WaitlistEntry.client_id == client_id,
+            WaitlistEntry.status.in_(ACTIVE_QUEUE_STATUSES),
         )
         .order_by(WaitlistEntry.created_at.desc())
     )
     if entry is None:
-        return {"active": False, "entry": None}
+        return {
+            "active": False,
+            "entry": None,
+            "queue_active": active_config is not None,
+            "waiting_count": waiting_count,
+            "estimated_wait_minutes": 0,
+        }
+    entries_ahead = sum(
+        other.position < entry.position
+        for other in queue_entries
+    )
+    interval = active_config.service_interval_minutes if active_config else 30
     return {
         "active": True,
         "entry": {
@@ -189,6 +283,11 @@ def my_queue_entry(
                 ).all()
             ],
         },
+        "queue_active": active_config is not None,
+        "waiting_count": waiting_count,
+        "estimated_wait_minutes": (
+            0 if entry.status == "in_service" else entries_ahead * interval
+        ),
     }
 
 
@@ -220,10 +319,21 @@ def barber_availability(
 def create_appointment(
     payload: AppointmentInput, db: Session = Depends(get_db), user: User = Depends(client_user)
 ):
-    require_record(db.get(Barber, payload.barber_id), "Barber not found.")
-    if payload.appointment_date < date.today():
+    barber = db.scalar(
+        select(Barber).where(Barber.barber_id == payload.barber_id).with_for_update()
+    )
+    require_record(barber, "Barber not found.")
+    if payload.appointment_date < datetime.now(BUSINESS_TIMEZONE).date():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'The date must be today or later.')
-    get_services(db, payload.services)
+    services = get_services(db, payload.services)
+    duration_minutes = sum(service.duration_minutes for service in services)
+    if payload.appointment_time not in _available_booking_slots(
+        db, payload.barber_id, payload.appointment_date, duration_minutes
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That time is no longer available. Choose another available time.",
+        )
     client_id = _client_id(db, user)
     reward = None
     if payload.game_reward_id is not None:
@@ -288,21 +398,20 @@ def reschedule_appointment(
     if appointment.client_id != _client_id(db, user) or appointment.status not in ('pending', 'confirmed'):
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Appointment not found.')
     require_record(db.get(Barber, payload.barber_id), "Barber not found.")
-    if datetime.combine(payload.appointment_date, payload.appointment_time) < datetime.now():
+    barber = db.scalar(
+        select(Barber).where(Barber.barber_id == payload.barber_id).with_for_update()
+    )
+    require_record(barber, "Barber not found.")
+    if datetime.combine(payload.appointment_date, payload.appointment_time) < datetime.now(BUSINESS_TIMEZONE).replace(tzinfo=None):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'You cannot select a date or time in the past.')
     duration = _duration(db, appointment)
-    start_minutes = payload.appointment_time.hour * 60 + payload.appointment_time.minute
-    if start_minutes < 8 * 60 or start_minutes + duration > 20 * 60:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'The selected time is outside business hours.')
-    others = db.scalars(select(Appointment).where(
-        Appointment.barber_id == payload.barber_id,
-        Appointment.appointment_date == payload.appointment_date,
-        Appointment.appointment_id != appointment_id,
-        Appointment.status.in_(['pending', 'confirmed']),
-    )).all()
-    for other in others:
-        if time_overlaps(payload.appointment_time, duration, other.appointment_time, _duration(db, other)):
-            raise HTTPException(status.HTTP_409_CONFLICT, 'That time slot is already booked.')
+    if payload.appointment_time not in _available_booking_slots(
+        db, payload.barber_id, payload.appointment_date, duration, appointment_id
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That time is no longer available. Choose another available time.",
+        )
     appointment.barber_id = payload.barber_id
     appointment.appointment_date = payload.appointment_date
     appointment.appointment_time = payload.appointment_time
@@ -316,23 +425,15 @@ def available_slots(
     appointment_date: date,
     barber_id: int,
     appointment_id: int | None = None,
+    duration_minutes: int = Query(default=30, ge=1, le=600),
     db: Session = Depends(get_db),
     _: User = Depends(client_user),
 ):
     require_record(db.get(Barber, barber_id), "Barber not found.")
-    appointments = db.scalars(select(Appointment).where(
-        Appointment.barber_id == barber_id,
-        Appointment.appointment_date == appointment_date,
-        Appointment.status.in_(['pending', 'confirmed']),
-        Appointment.appointment_id != appointment_id if appointment_id is not None else Appointment.appointment_id > 0,
-    )).all()
-    occupied = set()
-    for appointment in appointments:
-        for slot in _working_slots():
-            if time_overlaps(slot, 30, appointment.appointment_time, _duration(db, appointment)):
-                occupied.add(slot.strftime("%H:%M"))
-    return [{'time': slot.strftime("%H:%M"), 'available': slot.strftime("%H:%M") not in occupied}
-            for slot in _working_slots()]
+    slots = _available_booking_slots(
+        db, barber_id, appointment_date, duration_minutes, appointment_id
+    )
+    return [{'time': slot.strftime("%H:%M"), 'available': True} for slot in slots]
 
 
 @router.patch("/appointments/{appointment_id}/cancel")
@@ -351,14 +452,16 @@ def cancel_client_appointment(
 
 @router.post("/queue/join", status_code=status.HTTP_201_CREATED)
 def join_queue(payload: QueueInput, db: Session = Depends(get_db), user: User = Depends(client_user)):
+    now = utc_now()
     active = db.scalar(select(QueueConfiguration).where(
         QueueConfiguration.active.is_(True),
-        QueueConfiguration.start_date <= utc_now(),
-        QueueConfiguration.end_date >= utc_now(),
-    ))
+        QueueConfiguration.start_date <= now,
+        QueueConfiguration.end_date >= now,
+    ).with_for_update())
     if active is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, 'The waiting queue is not active.')
     client_id = _client_id(db, user)
+    db.scalar(select(Client).where(Client.client_id == client_id).with_for_update())
     current = db.scalar(select(WaitlistEntry).where(
         WaitlistEntry.client_id == client_id,
         WaitlistEntry.status.in_(['waiting', 'assigned', 'in_service']),
@@ -366,17 +469,16 @@ def join_queue(payload: QueueInput, db: Session = Depends(get_db), user: User = 
     if current:
         raise HTTPException(status.HTTP_409_CONFLICT, 'You already have an active queue entry.')
     get_services(db, payload.services)
-    last_position = db.scalar(select(func.max(WaitlistEntry.position)).where(
-        WaitlistEntry.status.in_(['waiting', 'assigned'])
-    )) or 0
-    turn = WaitlistEntry(client_id=client_id, position=last_position + 1, status='waiting')
+    turn = WaitlistEntry(client_id=client_id, position=0, status='waiting')
     db.add(turn)
     db.flush()
     db.execute(waitlist_entry_services.insert(), [
         {'queue_entry_id': turn.queue_entry_id, 'service_id': service_id}
         for service_id in set(payload.services)
     ])
+    reorder_queue(db)
     db.commit()
+    db.refresh(turn)
     return {"message": 'You joined the queue.', 'queue_entry_id': turn.queue_entry_id, 'position': turn.position}
 
 
@@ -384,15 +486,16 @@ def join_queue(payload: QueueInput, db: Session = Depends(get_db), user: User = 
 def leave_queue(db: Session = Depends(get_db), user: User = Depends(client_user)):
     turn = db.scalar(select(WaitlistEntry).where(
         WaitlistEntry.client_id == _client_id(db, user),
-        WaitlistEntry.status.in_(['waiting', 'assigned']),
-    ))
+        WaitlistEntry.status.in_(ACTIVE_QUEUE_STATUSES),
+    ).with_for_update())
     require_record(turn, "You do not have an active queue entry.")
+    if turn.status == "in_service":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You cannot leave the queue while your service is in progress.",
+        )
     turn.status = 'cancelled'
-    queue = db.scalars(select(WaitlistEntry).where(
-        WaitlistEntry.status.in_(['waiting', 'assigned'])
-    ).order_by(WaitlistEntry.created_at)).all()
-    for position, row in enumerate(queue, 1):
-        row.position = position
+    reorder_queue(db)
     db.commit()
     return {"message": 'You left the queue.'}
 

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,15 +62,10 @@ fun ClientWorkflowPanel(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var serviceIds by remember { mutableStateOf("") }
-    var barberId by remember { mutableStateOf("") }
-    var appointmentDate by remember { mutableStateOf("") }
-    var appointmentTime by remember { mutableStateOf("") }
-    var availableSlots by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var gameRewards by remember { mutableStateOf<List<GameRewardDto>>(emptyList()) }
-    var selectedGameRewardId by remember { mutableStateOf<Int?>(null) }
     var gameHitTimes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selectedAppointmentId by remember { mutableStateOf<Int?>(null) }
+    var reschedulingAppointmentId by remember { mutableStateOf<Int?>(null) }
     var postContent by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf("") }
     var profileUsername by remember { mutableStateOf("") }
@@ -103,7 +97,7 @@ fun ClientWorkflowPanel(
                     profileEmail = user?.get("email")?.toString().orEmpty()
                     profilePhone = user?.get("phone")?.toString().orEmpty()
                 }
-                "fila" -> data = api.myQueueEntry() + mapOf("queue_active" to api.getDashboard().queueActive)
+                "fila" -> Unit
                 "agenda" -> {
                     dashboard = api.getDashboard()
                     gameRewards = api.availableGameRewards()
@@ -221,102 +215,19 @@ fun ClientWorkflowPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Actualizar contraseña") }
             }
-            "agenda" -> {
-                SectionCard("Servicios disponibles") {
-                    dashboard?.services.orEmpty().forEach {
-                        Text("${it.id} · ${it.name} — ${it.price} · ${it.durationMinutes} min", color = BladeTextPrimary)
-                    }
-                }
-                SectionCard("Barberos") {
-                    dashboard?.barbers.orEmpty().forEach {
-                        Text("${it.id} · ${it.user.name}", color = BladeTextPrimary)
-                    }
-                }
-                SectionCard("Reservar cita") {
-                    if (gameRewards.isNotEmpty()) {
-                        SectionCard(stringResource(R.string.game_booking_reward_title)) {
-                            Text(
-                                stringResource(R.string.game_booking_reward_description),
-                                color = BladeTextSecondary
-                            )
-                            FilterChip(
-                                selected = selectedGameRewardId == null,
-                                onClick = { selectedGameRewardId = null },
-                                label = { Text(stringResource(R.string.game_booking_no_reward)) }
-                            )
-                            gameRewards.forEach { reward ->
-                                FilterChip(
-                                    selected = selectedGameRewardId == reward.id,
-                                    onClick = { selectedGameRewardId = reward.id },
-                                    label = {
-                                        Text(
-                                            stringResource(
-                                                R.string.game_booking_apply_reward,
-                                                reward.amount,
-                                                reward.expiresAt.take(10)
-                                            )
-                                        )
-                                    }
-                                )
-                            }
+            "agenda" -> AppointmentBookingPanel(
+                dashboard = dashboard,
+                rewards = gameRewards,
+                api = api,
+                busy = busy,
+                onBook = { body ->
+                    perform {
+                        api.createAppointment(body).also {
+                            onNavigate("mis-citas")
                         }
                     }
-                    FormField("IDs de servicios, separados por coma", serviceIds) { serviceIds = it }
-                    FormField("ID del barbero", barberId) { barberId = it }
-                    FormField("Fecha (AAAA-MM-DD)", appointmentDate) { appointmentDate = it }
-                    FormField("Hora (HH:MM)", appointmentTime) { appointmentTime = it }
-                    OutlinedButton(
-                        enabled = !busy,
-                        onClick = {
-                            val barber = barberId.toIntOrNull()
-                            if (barber == null || appointmentDate.isBlank()) {
-                                error = "Indica un barbero y una fecha válida."
-                            } else {
-                                scope.launch {
-                                    try {
-                                        availableSlots = api.availableSlots(appointmentDate, barber)
-                                            .filter { it["available"] == true }
-                                    } catch (exception: Exception) {
-                                        error = exception.message ?: "No se pudieron consultar los horarios."
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Consultar horarios disponibles") }
-                    availableSlots.forEach { slot ->
-                        val time = slot["time"]?.toString().orEmpty()
-                        FilterChip(
-                            selected = appointmentTime == time,
-                            onClick = { appointmentTime = time },
-                            label = { Text(time) }
-                        )
-                    }
-                    Button(
-                        enabled = !busy,
-                        onClick = {
-                            val ids = serviceIds.split(',').mapNotNull { it.trim().toIntOrNull() }.distinct()
-                            val barber = barberId.toIntOrNull()
-                            if (ids.isEmpty() || barber == null || appointmentDate.isBlank() || appointmentTime.isBlank()) {
-                                error = "Completa servicios, barbero, fecha y hora."
-                            } else {
-                                perform {
-                                    api.createAppointment(
-                                        mapOf(
-                                            "services" to ids,
-                                            "barber_id" to barber,
-                                            "appointment_date" to appointmentDate,
-                                            "appointment_time" to appointmentTime,
-                                            "game_reward_id" to selectedGameRewardId
-                                        )
-                                    ).also { selectedGameRewardId = null }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Confirmar reserva") }
                 }
-            }
+            )
             "mis-citas" -> {
                 dashboard?.appointments.orEmpty().forEach { appointment ->
                     AppointmentCard(
@@ -327,38 +238,43 @@ fun ClientWorkflowPanel(
                                 try {
                                     api.reviewForm(appointment.id)
                                     selectedAppointmentId = appointment.id
+                                    reschedulingAppointmentId = null
                                 } catch (exception: Exception) {
                                     error = exception.message ?: "No se pudo abrir la reseña."
                                 }
                             }
                         },
                         onReschedule = {
-                            selectedAppointmentId = appointment.id
-                            appointmentDate = appointment.date
-                            appointmentTime = appointment.time
-                            barberId = appointment.barberId.toString()
+                            selectedAppointmentId = null
+                            reschedulingAppointmentId = appointment.id
                         }
                     )
                 }
-                selectedAppointmentId?.let { id ->
-                    SectionCard("Reprogramar / calificar cita #$id") {
-                        FormField("Nueva fecha (AAAA-MM-DD)", appointmentDate) { appointmentDate = it }
-                        FormField("Nueva hora (HH:MM)", appointmentTime) { appointmentTime = it }
-                        FormField("ID del barbero", barberId) { barberId = it }
-                        Button(onClick = {
-                            val newBarber = barberId.toIntOrNull()
-                            if (newBarber == null) error = "Indica un ID de barbero válido."
-                            else perform {
-                                api.rescheduleAppointment(
-                                    id,
-                                    mapOf(
-                                        "appointment_date" to appointmentDate,
-                                        "appointment_time" to appointmentTime,
-                                        "barber_id" to newBarber
-                                    )
-                                )
+                reschedulingAppointmentId?.let { id ->
+                    dashboard?.appointments?.firstOrNull { it.id == id }?.let { appointment ->
+                        AppointmentBookingPanel(
+                            dashboard = dashboard,
+                            rewards = emptyList(),
+                            api = api,
+                            busy = busy,
+                            appointment = appointment,
+                            onBook = { body ->
+                                perform {
+                                    api.rescheduleAppointment(
+                                        id,
+                                        mapOf(
+                                            "appointment_date" to body["appointment_date"].toString(),
+                                            "appointment_time" to body["appointment_time"].toString(),
+                                            "barber_id" to (body["barber_id"] as? Number)?.toInt()
+                                        )
+                                    ).also { reschedulingAppointmentId = null }
+                                }
                             }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Guardar reprogramación") }
+                        )
+                    }
+                }
+                selectedAppointmentId?.let { id ->
+                    SectionCard("Calificar cita #$id") {
                         FormField("Calificación de la cita (1-5)", appointmentRating) { appointmentRating = it }
                         FormField("Calificación del servicio (1-5)", serviceRating) { serviceRating = it }
                         FormField("Calificación del resultado (1-5)", resultRating) { resultRating = it }
@@ -384,34 +300,7 @@ fun ClientWorkflowPanel(
                     }
                 }
             }
-            "fila" -> {
-                val queue = data as? Map<*, *>
-                val entry = queue?.get("entry") as? Map<*, *>
-                SectionCard("Fila virtual") {
-                    Text(
-                        if (queue?.get("queue_active") == true) "La fila está habilitada."
-                        else "La fila no está habilitada en este momento.",
-                        color = BladeTextSecondary
-                    )
-                    Text(
-                        if (entry == null) "No tienes un turno activo."
-                        else "Turno #${entry["position"]} · ${entry["status"]}",
-                        color = BladeTextPrimary
-                    )
-                    if (entry == null) {
-                        FormField("IDs de servicios, separados por coma", serviceIds) { serviceIds = it }
-                        Button(enabled = !busy && queue?.get("queue_active") == true, onClick = {
-                            val ids = serviceIds.split(',').mapNotNull { it.trim().toIntOrNull() }.distinct()
-                            if (ids.isEmpty()) error = "Selecciona al menos un servicio."
-                            else perform { api.joinQueue(mapOf("services" to ids)) }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Unirme a la fila") }
-                    } else {
-                        Button(onClick = { perform { api.leaveQueue() } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Salir de la fila")
-                        }
-                    }
-                }
-            }
+            "fila" -> ClientQueuePanel(api = api, onNavigate = onNavigate)
             "barberos" -> {
                 dashboard?.barbers.orEmpty().forEach { barber ->
                     SectionCard(barber.user.name) {

@@ -20,6 +20,7 @@ from app.infrastructure.models import (
     Notification,
     PasswordReset,
     Payment,
+    QueueConfiguration,
     Schedule,
     Service,
     User,
@@ -244,7 +245,13 @@ def test_client_queue_status_is_empty_before_joining(client: TestClient):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
-    assert response.json() == {"active": False, "entry": None}
+    assert response.json() == {
+        "active": False,
+        "entry": None,
+        "queue_active": False,
+        "waiting_count": 0,
+        "estimated_wait_minutes": 0,
+    }
 
 
 def test_english_routes_accept_english_fields_and_return_english_fields(client: TestClient):
@@ -462,8 +469,8 @@ def test_client_can_book_and_cancel_appointment(client: TestClient):
     headers = {"Authorization": f"Bearer {token}"}
     response = client.post("/appointments", headers=headers, json={
         "barber_id": barber_id,
-        "appointment_date": date.today().isoformat(),
-        "appointment_time": "18:00",
+        "appointment_date": (date.today() + timedelta(days=1)).isoformat(),
+        "appointment_time": "09:00",
         "services": [service_id],
     })
     assert response.status_code == 201, response.text
@@ -489,6 +496,149 @@ def test_client_can_book_and_cancel_appointment(client: TestClient):
     response = client.patch(f"/appointments/{appointment_id}/cancel", headers=headers)
     assert response.status_code == 200
     assert response.json()["message"] == "Appointment cancelled successfully."
+
+
+def test_available_slots_respect_schedule_lunch_duration_and_existing_appointments(
+    client: TestClient,
+):
+    token = register_and_login(client)
+    appointment_date = date.today() + timedelta(days=7)
+    db = SessionLocal()
+    try:
+        client_user = db.query(User).filter_by(username="test_client").one()
+        barber_user = User(
+            name="Scheduled Barber",
+            email="scheduled_barber@example.com",
+            username="scheduled_barber",
+            password_hash=hash_password("password123"),
+            role="barber",
+            is_active=True,
+        )
+        db.add(barber_user)
+        db.flush()
+        barber_id = barber_user.user_id
+        db.add(Barber(barber_id=barber_id))
+        db.add(Schedule(
+            barber_id=barber_id,
+            weekday=appointment_date.isoweekday(),
+            start_time=time(9),
+            end_time=time(17),
+        ))
+        db.add(LunchBreak(
+            barber_id=barber_id,
+            date=appointment_date,
+            start_time=time(12),
+            end_time=time(13),
+        ))
+        service = Service(
+            name="Long haircut",
+            description="Scheduled haircut",
+            price=30,
+            duration_minutes=60,
+        )
+        db.add(service)
+        db.flush()
+        existing_appointment = Appointment(
+            appointment_date=appointment_date,
+            appointment_time=time(14),
+            status="confirmed",
+            client_id=client_user.user_id,
+            barber_id=barber_id,
+        )
+        db.add(existing_appointment)
+        db.flush()
+        db.execute(appointment_services.insert(), {
+            "appointment_id": existing_appointment.appointment_id,
+            "service_id": service.service_id,
+        })
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get(
+        "/appointments/available-slots",
+        params={
+            "appointment_date": appointment_date.isoformat(),
+            "barber_id": barber_id,
+            "duration_minutes": 60,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200, response.text
+    available = {slot["time"] for slot in response.json()}
+    assert "09:00" in available
+    assert "13:00" in available
+    assert "11:30" not in available
+    assert "13:30" not in available
+    assert "14:30" not in available
+    assert "15:00" in available
+
+
+def test_queue_positions_and_wait_estimates_update_when_a_client_leaves(client: TestClient):
+    first_token = register_and_login(client)
+    second_registration = client.post("/auth/register", json={
+        "name": "Second Client",
+        "username": "second_client",
+        "email": "second@example.com",
+        "phone": "3001234568",
+        "password": "password123",
+        "password_confirmation": "password123",
+    })
+    assert second_registration.status_code == 201
+    second_login = client.post(
+        "/auth/login",
+        json={"username": "second_client", "password": "password123"},
+    )
+    second_token = second_login.json()["access_token"]
+
+    db = SessionLocal()
+    try:
+        service = Service(
+            name="Quick trim",
+            description="Queue test service",
+            price=10,
+            duration_minutes=15,
+        )
+        db.add(service)
+        db.flush()
+        service_id = service.service_id
+        db.add(QueueConfiguration(
+            start_date=utc_now() - timedelta(minutes=1),
+            end_date=utc_now() + timedelta(hours=1),
+            active=True,
+            service_interval_minutes=20,
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+    first_headers = {"Authorization": f"Bearer {first_token}"}
+    second_headers = {"Authorization": f"Bearer {second_token}"}
+    first_join = client.post(
+        "/queue/join",
+        headers=first_headers,
+        json={"services": [service_id]},
+    )
+    second_join = client.post(
+        "/queue/join",
+        headers=second_headers,
+        json={"services": [service_id]},
+    )
+    assert first_join.status_code == second_join.status_code == 201
+
+    second_status = client.get("/queue/me", headers=second_headers).json()
+    assert second_status["waiting_count"] == 2
+    assert second_status["entry"]["position"] == 2
+    assert second_status["estimated_wait_minutes"] == 20
+
+    left = client.delete("/queue/leave", headers=first_headers)
+    assert left.status_code == 200
+    first_status = client.get("/queue/me", headers=first_headers).json()
+    second_status = client.get("/queue/me", headers=second_headers).json()
+    assert first_status["active"] is False
+    assert second_status["entry"]["position"] == 1
+    assert second_status["waiting_count"] == 1
+    assert second_status["estimated_wait_minutes"] == 0
 
 
 def test_barber_slice_uses_a_daily_server_scored_round_and_issues_one_reward(client: TestClient):
