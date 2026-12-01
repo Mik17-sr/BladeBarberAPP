@@ -27,10 +27,10 @@ interface AdminApi {
     suspend fun profile(): Map<String, Any?>
 
     @PUT("admin/profile")
-    suspend fun updateProfile(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateProfile(@Body body: AdminProfileUpdateRequest): AdminMessageResponse
 
     @PUT("admin/password")
-    suspend fun updatePassword(@Body body: Map<String, String>): Map<String, Any?>
+    suspend fun updatePassword(@Body body: AdminPasswordUpdateRequest): AdminMessageResponse
 
     @POST("admin/barbers")
     suspend fun createBarber(@Body body: CreateBarberRequest): CreateBarberResponse
@@ -42,16 +42,16 @@ interface AdminApi {
     suspend fun schedules(@Path("barber_id") barberId: Int): Map<String, Any?>
 
     @PUT("admin/schedules")
-    suspend fun updateSchedule(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateSchedule(@Body body: ScheduleUpdateRequest): AdminMessageResponse
 
     @PATCH("admin/barbershop/status")
     suspend fun toggleBarbershop(): Map<String, Any?>
 
     @PUT("admin/barbershop")
-    suspend fun updateBarbershop(@Body body: Map<String, String>): Map<String, Any?>
+    suspend fun updateBarbershop(@Body body: BarbershopUpdateRequest): AdminMessageResponse
 
     @POST("admin/services")
-    suspend fun createService(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createService(@Body body: ServiceCreateRequest): AdminMessageResponse
 
     @DELETE("admin/services/{id}")
     suspend fun deleteService(@Path("id") id: Int): Map<String, Any?>
@@ -60,7 +60,7 @@ interface AdminApi {
     suspend fun queueConfiguration(): Map<String, Any?>
 
     @POST("admin/queue/configuration")
-    suspend fun updateQueueConfiguration(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateQueueConfiguration(@Body body: QueueConfigurationRequest): AdminMessageResponse
 
     @POST("admin/queue/deactivate")
     suspend fun deactivateQueue(): Map<String, Any?>
@@ -71,17 +71,17 @@ interface AdminApi {
     @PATCH("admin/availability-notices/{id}/respond")
     suspend fun respondAvailabilityNotice(
         @Path("id") id: Int,
-        @Body body: Map<String, String>
-    ): Map<String, Any?>
+        @Body body: AvailabilityNoticeDecisionRequest
+    ): AdminMessageResponse
 
     @POST("admin/promotions")
-    suspend fun createPromotion(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createPromotion(@Body body: PromotionRequest): AdminMessageResponse
 
     @PUT("admin/promotions/{id}")
     suspend fun updatePromotion(
         @Path("id") id: Int,
-        @Body body: Map<String, Any?>
-    ): Map<String, Any?>
+        @Body body: PromotionRequest
+    ): AdminMessageResponse
 
     @PATCH("admin/promotions/{id}/status")
     suspend fun togglePromotion(@Path("id") id: Int): Map<String, Any?>
@@ -92,13 +92,13 @@ interface AdminApi {
         @Query("start_date") startDate: String? = null,
         @Query("end_date") endDate: String? = null,
         @Query("page") page: Int = 1
-    ): Map<String, Any?>
+    ): BarberHistoryDto
 
     @GET("admin/loyalty")
     suspend fun loyalty(): Map<String, Any?>
 
     @PUT("admin/loyalty/configuration")
-    suspend fun updateLoyalty(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateLoyalty(@Body body: LoyaltyConfigurationRequest): AdminMessageResponse
 
     @POST("admin/loyalty/{client_id}/redeem")
     suspend fun redeemLoyalty(@Path("client_id") clientId: Int): Map<String, Any?>
@@ -107,7 +107,7 @@ interface AdminApi {
     suspend fun reports(
         @Query("start_date") startDate: String? = null,
         @Query("end_date") endDate: String? = null
-    ): Map<String, Any?>
+    ): AdminReportsDto
 
     @GET("admin/income")
     suspend fun income(
@@ -121,25 +121,25 @@ interface AdminApi {
     suspend fun inventory(): List<Map<String, Any?>>
 
     @POST("admin/inventory")
-    suspend fun createInventory(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createInventory(@Body body: InventoryCreateRequest): AdminMessageResponse
 
     @PUT("admin/inventory/{id}")
-    suspend fun updateInventory(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateInventory(@Path("id") id: Int, @Body body: InventoryUpdateRequest): AdminMessageResponse
 
     @DELETE("admin/inventory/{id}")
     suspend fun deleteInventory(@Path("id") id: Int): Map<String, Any?>
 
     @GET("admin/inventory/{id}/movements")
-    suspend fun inventoryMovements(@Path("id") id: Int): List<Map<String, Any?>>
+    suspend fun inventoryMovements(@Path("id") id: Int): List<InventoryMovementDto>
 
     @POST("admin/inventory/{id}/stock-in")
-    suspend fun stockIn(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun stockIn(@Path("id") id: Int, @Body body: InventoryQuantityRequest): AdminMessageResponse
 
     @POST("admin/inventory/{id}/stock-out")
-    suspend fun stockOut(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun stockOut(@Path("id") id: Int, @Body body: InventoryQuantityRequest): AdminMessageResponse
 
     @POST("admin/inventory/{id}/adjust")
-    suspend fun adjustStock(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun adjustStock(@Path("id") id: Int, @Body body: InventoryAdjustmentRequest): AdminMessageResponse
 
     @GET("admin/expenses")
     suspend fun expenses(
@@ -150,10 +150,10 @@ interface AdminApi {
     ): Map<String, Any?>
 
     @POST("admin/expenses")
-    suspend fun createExpense(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createExpense(@Body body: ExpenseRequest): AdminMessageResponse
 
     @PUT("admin/expenses/{id}")
-    suspend fun updateExpense(@Path("id") id: Int, @Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun updateExpense(@Path("id") id: Int, @Body body: ExpenseRequest): AdminMessageResponse
 
     @DELETE("admin/expenses/{id}")
     suspend fun deleteExpense(@Path("id") id: Int): Map<String, Any?>
@@ -163,17 +163,17 @@ interface AdminApi {
         @Query("start_date") startDate: String? = null,
         @Query("end_date") endDate: String? = null,
         @Query("barber_id") barberId: Int? = null
-    ): Map<String, Any?>
+    ): List<CommissionDto>
 
     @GET("admin/commissions/configuration")
-    suspend fun commissionConfigurations(): List<Map<String, Any?>>
+    suspend fun commissionConfigurations(): List<CommissionConfigurationDto>
 
     @POST("admin/commissions/configuration")
-    suspend fun createCommissionConfiguration(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createCommissionConfiguration(@Body body: CommissionConfigurationRequest): AdminMessageResponse
 
     @DELETE("admin/commissions/configuration/{id}")
     suspend fun deleteCommissionConfiguration(@Path("id") id: Int): Map<String, Any?>
 
     @POST("admin/commissions/calculate")
-    suspend fun calculateCommissions(@Body body: Map<String, String>): Map<String, Any?>
+    suspend fun calculateCommissions(@Body body: CommissionCalculationRequest): AdminMessageResponse
 }

@@ -10,13 +10,26 @@ from app.infrastructure.models import (
     Barber,
     BarbershopSettings,
     Client,
+    Appointment,
+    Commission,
+    Expense,
+    GameReward,
+    InventoryItem,
+    LoyaltyCard,
     LoyaltyConfiguration,
+    Notification,
+    Payment,
+    Post,
+    Promotion,
     QueueConfiguration,
+    Review,
+    Schedule,
     Service,
     User,
+    WaitlistEntry,
     barber_services,
 )
-from app.seed import seed
+from app.seed import seed, seed_demo_data
 
 
 @pytest.fixture
@@ -74,6 +87,35 @@ def test_seed_rejects_missing_passwords_before_writing(seed_session_factory):
     with seed_session_factory() as db:
         assert db.scalar(select(func.count()).select_from(User)) == 0
         assert db.scalar(select(func.count()).select_from(Service)) == 0
+
+
+def test_demo_seed_is_idempotent_and_populates_app_workflows(seed_session_factory):
+    passwords = {
+        "admin": "a-unique-admin-secret",
+        "barber": "a-unique-barber-secret",
+        "client": "a-unique-client-secret",
+    }
+
+    seed_demo_data(passwords=passwords, session_factory=seed_session_factory)
+    seed_demo_data(passwords=passwords, session_factory=seed_session_factory)
+
+    with seed_session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(User)) == 3
+        assert db.scalar(select(func.count()).select_from(Service)) == 4
+        assert db.scalar(select(func.count()).select_from(Schedule)) == 6
+        assert db.scalar(select(func.count()).select_from(Appointment)) == 4
+        assert db.scalar(select(func.count()).select_from(Payment)) == 2
+        assert db.scalar(select(func.count()).select_from(Review)) == 1
+        assert db.scalar(select(func.count()).select_from(QueueConfiguration)) == 1
+        assert db.scalar(select(func.count()).select_from(WaitlistEntry)) == 1
+        assert db.scalar(select(func.count()).select_from(Promotion)) == 1
+        assert db.scalar(select(func.count()).select_from(LoyaltyCard)) == 1
+        assert db.scalar(select(func.count()).select_from(GameReward)) == 1
+        assert db.scalar(select(func.count()).select_from(Notification)) == 3
+        assert db.scalar(select(func.count()).select_from(Post)) == 3
+        assert db.scalar(select(func.count()).select_from(Commission)) == 2
+        assert db.scalar(select(func.count()).select_from(InventoryItem)) == 2
+        assert db.scalar(select(func.count()).select_from(Expense)) == 1
 
 
 @pytest.mark.parametrize(
