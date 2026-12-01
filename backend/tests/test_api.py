@@ -13,6 +13,7 @@ from app.infrastructure.models import (
     Appointment,
     Barber,
     BarberGameRound,
+    BarberSlotSpin,
     GameReward,
     LunchBreak,
     Notification,
@@ -126,6 +127,7 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("GET", "/barbers/{barber_id}/reviews"),
         ("GET", "/appointments/occupied-slots"), ("GET", "/promotions/active"),
         ("GET", "/games/barber-slice/status"), ("GET", "/game-rewards"),
+        ("GET", "/games/barber-slots/status"), ("POST", "/games/barber-slots/spin"),
         ("POST", "/games/barber-slice/rounds"),
         ("POST", "/games/barber-slice/rounds/{round_id}/finish"),
         ("GET", "/loyalty/me"),
@@ -540,6 +542,65 @@ def test_barber_slice_uses_a_daily_server_scored_round_and_issues_one_reward(cli
     available = client.get("/game-rewards", headers=headers)
     assert available.status_code == 200
     assert [row["reward_id"] for row in available.json()] == [reward_id]
+
+
+def test_barber_slots_allow_three_daily_spins_and_award_only_the_best_row(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    grids = iter([
+        [
+            ["scissors", "scissors", "scissors", "comb", "razor"],
+            ["comb", "comb", "comb", "comb", "comb"],
+            ["razor", "razor", "razor", "razor", "soap"],
+        ],
+        [
+            ["scissors", "scissors", "razor", "soap", "brush"],
+            ["comb", "razor", "soap", "brush", "mustache"],
+            ["razor", "soap", "brush", "mustache", "clippers"],
+        ],
+        [
+            ["scissors", "scissors", "scissors", "scissors", "comb"],
+            ["comb", "razor", "soap", "brush", "mustache"],
+            ["razor", "soap", "brush", "mustache", "clippers"],
+        ],
+    ])
+    monkeypatch.setattr("app.api.routes.games._new_slot_grid", lambda: next(grids))
+
+    first = client.post("/games/barber-slots/spin", headers=headers)
+    assert first.status_code == 201, first.text
+    first_spin = first.json()
+    assert first_spin["spin_number"] == 1
+    assert first_spin["spins_remaining"] == 2
+    assert first_spin["reward"]["amount"] == 8000
+    assert len(first_spin["rewards"]) == 1
+
+    second = client.post("/games/barber-slots/spin", headers=headers)
+    assert second.status_code == 201, second.text
+    assert second.json()["spin_number"] == 2
+    assert second.json()["reward"] is None
+
+    third = client.post("/games/barber-slots/spin", headers=headers)
+    assert third.status_code == 201, third.text
+    assert third.json()["spin_number"] == 3
+    assert third.json()["spins_remaining"] == 0
+    assert third.json()["reward"]["amount"] == 4000
+
+    exhausted = client.post("/games/barber-slots/spin", headers=headers)
+    assert exhausted.status_code == 409
+    game_status = client.get("/games/barber-slots/status", headers=headers)
+    assert game_status.status_code == 200
+    assert game_status.json()["spins_used"] == 3
+    assert game_status.json()["spins_remaining"] == 0
+    assert [spin["spin_number"] for spin in game_status.json()["spins"]] == [1, 2, 3]
+    assert len(game_status.json()["rewards"]) == 2
+
+    db = SessionLocal()
+    try:
+        assert db.query(BarberSlotSpin).count() == 3
+    finally:
+        db.close()
 
 
 def test_game_reward_is_reserved_released_on_cancel_and_applied_to_payment(client: TestClient):

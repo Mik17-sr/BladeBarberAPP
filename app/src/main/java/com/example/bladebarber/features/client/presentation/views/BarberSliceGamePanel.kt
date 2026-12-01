@@ -63,7 +63,9 @@ import kotlin.math.sqrt
 fun BarberSliceGamePanel(
     api: ClientApi,
     hitTimes: Map<String, Int>,
-    onHitTimesChanged: (Map<String, Int>) -> Unit
+    onHitTimesChanged: (Map<String, Int>) -> Unit,
+    showRewards: Boolean = true,
+    onRewardsChanged: (List<GameRewardDto>) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<BarberGameStatusDto?>(null) }
@@ -82,6 +84,7 @@ fun BarberSliceGamePanel(
     suspend fun refreshStatus() {
         val refreshed = api.barberGameStatus()
         status = refreshed
+        onRewardsChanged(refreshed.rewards)
         if (round == null && refreshed.activeRound != null) {
             round = refreshed.activeRound
             elapsedMs = refreshed.activeRound.elapsedMs.toLong()
@@ -123,6 +126,7 @@ fun BarberSliceGamePanel(
                 )
             )
             status = api.barberGameStatus()
+            onRewardsChanged(status!!.rewards)
             round = null
         } catch (exception: CancellationException) {
             throw exception
@@ -262,13 +266,15 @@ fun BarberSliceGamePanel(
             }
         }
 
-        SectionCard(stringResource(R.string.game_rewards_title)) {
-            val rewards = status?.rewards.orEmpty()
-            if (rewards.isEmpty()) {
-                Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary)
-            } else {
-                rewards.forEach { reward ->
-                    RewardRow(reward)
+        if (showRewards) {
+            SectionCard(stringResource(R.string.game_rewards_title)) {
+                val rewards = status?.rewards.orEmpty()
+                if (rewards.isEmpty()) {
+                    Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary)
+                } else {
+                    rewards.forEach { reward ->
+                        RewardRow(reward)
+                    }
                 }
             }
         }
@@ -396,7 +402,7 @@ private fun distance(first: Offset, second: Offset): Float {
 }
 
 @Composable
-private fun RewardRow(reward: GameRewardDto) {
+internal fun RewardRow(reward: GameRewardDto) {
     Text(
         stringResource(R.string.game_reward_item, reward.amount.toInt(), reward.expiresAt.take(10)),
         color = BladeSuccess,

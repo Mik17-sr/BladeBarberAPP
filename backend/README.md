@@ -77,7 +77,7 @@ Password recovery uses `POST /auth/password/forgot` with `{"email":"client@examp
 | Authentication | `GET, POST /auth/login`; `POST /auth/register`; `POST /auth/password/forgot`; `GET /auth/password/reset/{token}`; `POST /auth/password/reset`; `POST /auth/logout` |
 | Client | `GET /client/dashboard`; `GET /barbers/{barber_id}/availability`; `POST /appointments`; `GET, PUT /appointments/{appointment_id}/reschedule`; `GET /appointments/available-slots`; `PATCH /appointments/{appointment_id}/cancel`; `GET /appointments/occupied-slots` |
 | Queue, reviews, offers, loyalty | `POST /queue/join`; `DELETE /queue/leave`; `GET, POST /reviews/appointments/{appointment_id}`; `GET /barbers/{barber_id}/reviews`; `GET /promotions/active`; `GET /loyalty/me` |
-| Games and rewards | `GET /games/barber-slice/status`; `POST /games/barber-slice/rounds`; `POST /games/barber-slice/rounds/{round_id}/finish`; `GET /game-rewards` |
+| Games and rewards | `GET /games/barber-slice/status`; `POST /games/barber-slice/rounds`; `POST /games/barber-slice/rounds/{round_id}/finish`; `GET /games/barber-slots/status`; `POST /games/barber-slots/spin`; `GET /game-rewards` |
 | Posts and notifications | `POST /posts`; `PUT, DELETE /posts/{id}`; `GET /notifications`; `PATCH /notifications/read-all`; `PATCH /notifications/{id}/read` |
 | Administration | `GET /admin/dashboard`; `PUT /admin/profile`, `/admin/password`, `/admin/schedules`, `/admin/barbershop`, `/admin/loyalty/configuration`; `POST /admin/barbers`, `/admin/services`, `/admin/queue/configuration`, `/admin/promotions`, `/admin/loyalty/{client_id}/redeem`, `/admin/inventory`, `/admin/inventory/{id}/stock-in`, `/admin/inventory/{id}/stock-out`, `/admin/inventory/{id}/adjust`, `/admin/expenses`, `/admin/commissions/configuration`, `/admin/commissions/calculate`; `PATCH /admin/barbers/{id}/status`, `/admin/barbershop/status`, `/admin/availability-notices/{id}/respond`, `/admin/promotions/{id}/status`; `POST /admin/queue/deactivate`; `GET /admin/barber-history`, `/admin/loyalty`, `/admin/reports`, `/admin/income`, `/admin/inventory`, `/admin/inventory/{id}/movements`, `/admin/expenses`, `/admin/commissions`; `PUT /admin/promotions/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`; `DELETE /admin/services/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`, `/admin/commissions/configuration/{id}` |
 | Barber | `GET /barber/dashboard`, `/barber/schedule`, `/barber/team`, `/barber/appointments/to-serve`, `/barber/queue`, `/barber/history`; `PUT /barber/profile`, `/barber/password`; `DELETE /barber/posts/{id}`, `/barber/appointments/{appointment_id}`; `PATCH /barber/appointments/{appointment_id}/status`, `/barber/appointments/{id}/reschedule`; `POST /barber/appointments/{id}/complete`, `/barber/queue/{id}/start`, `/barber/queue/{id}/finish`, `/barber/queue/{id}/cancel`, `/barber/services`, `/barber/lunch-blocks`, `/barber/availability-notices` |
@@ -124,6 +124,15 @@ Appointment objects include `appointment_id`, `appointment_date`, `appointment_t
 | `GET /game-rewards` | None | The authenticated client's unexpired, unredeemed rewards |
 
 Clients can play once per day. Reaching the server-defined target score awards a 2,000 COP reward that expires after seven days. The finish request reports individual object hits; the API validates each object and hit time and calculates the score itself. To reserve a reward for a booking, include its `game_reward_id` in `POST /appointments`; the appointment response reports `subtotal`, `discount`, and `total`. Cancelling the appointment releases an unredeemed reward, while completing the appointment applies the discount to its payment.
+
+### Barber Slot Machine
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /games/barber-slots/status` | None | `spins_limit`, `spins_used`, `spins_remaining`, today's `spins`, and available `rewards` |
+| `POST /games/barber-slots/spin` | None | Server-generated 3×5 `symbols`, `spin_number`, `spins_remaining`, optional `reward`, and available `rewards` |
+
+Clients get three free spins per day, resetting at midnight in Colombia. The API generates and stores every board, and awards at most one bonus per spin based on the best horizontal run: 3 matching adjacent symbols earn 2,000 COP, 4 earn 4,000 COP, and 5 earn 8,000 COP. Each reward expires after seven days and can be applied to an appointment with `game_reward_id`. Spins do not use bets, purchased credits, or real-money wagering.
 
 ### Notifications
 

@@ -105,7 +105,7 @@ fun ClientWorkflowPanel(
                     gameRewards = api.availableGameRewards()
                     data = dashboard
                 }
-                "juegos" -> Unit
+                "juegos" -> gameRewards = api.availableGameRewards()
                 "promociones" -> data = api.activePromotions()
                 "fidelidad" -> data = api.myLoyalty()
                 "notificaciones" -> data = sharedApi.notifications()
@@ -460,11 +460,26 @@ fun ClientWorkflowPanel(
                 ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
             }
             "promociones" -> DataList(data)
-            "juegos" -> BarberSliceGamePanel(
-                api = api,
-                hitTimes = gameHitTimes,
-                onHitTimesChanged = { gameHitTimes = it }
-            )
+            "juegos" -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                BarberSliceGamePanel(
+                    api = api,
+                    hitTimes = gameHitTimes,
+                    onHitTimesChanged = { gameHitTimes = it },
+                    showRewards = false,
+                    onRewardsChanged = { gameRewards = it }
+                )
+                BarberSlotGamePanel(
+                    api = api,
+                    onRewardsChanged = { gameRewards = it }
+                )
+                SectionCard(stringResource(R.string.game_rewards_title)) {
+                    if (gameRewards.isEmpty()) {
+                        Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary)
+                    } else {
+                        gameRewards.forEach { RewardRow(it) }
+                    }
+                }
+            }
             "fidelidad" -> {
                 val loyalty = data as? Map<*, *>
                 SectionCard("Mi tarjeta de fidelidad") {

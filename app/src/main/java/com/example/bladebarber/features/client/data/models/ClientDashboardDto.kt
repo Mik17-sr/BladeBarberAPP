@@ -123,6 +123,29 @@ data class BarberGameResultDto(
     val reward: GameRewardDto?
 )
 
+data class BarberSlotSpinDto(
+    @SerializedName("spin_id")
+    val id: Int,
+    @SerializedName("spin_number")
+    val spinNumber: Int,
+    val symbols: List<List<String>>,
+    val reward: GameRewardDto?,
+    @SerializedName("spins_remaining")
+    val spinsRemaining: Int = 0,
+    val rewards: List<GameRewardDto> = emptyList()
+)
+
+data class BarberSlotStatusDto(
+    @SerializedName("spins_limit")
+    val spinsLimit: Int,
+    @SerializedName("spins_used")
+    val spinsUsed: Int,
+    @SerializedName("spins_remaining")
+    val spinsRemaining: Int,
+    val spins: List<BarberSlotSpinDto>,
+    val rewards: List<GameRewardDto>
+)
+
 data class PublicUserDto(
     @SerializedName("user_id")
     val id: Int,

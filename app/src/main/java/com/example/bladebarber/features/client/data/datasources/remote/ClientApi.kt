@@ -4,6 +4,8 @@ import com.example.bladebarber.features.client.data.models.BarberGameFinishReque
 import com.example.bladebarber.features.client.data.models.BarberGameResultDto
 import com.example.bladebarber.features.client.data.models.BarberGameRoundDto
 import com.example.bladebarber.features.client.data.models.BarberGameStatusDto
+import com.example.bladebarber.features.client.data.models.BarberSlotSpinDto
+import com.example.bladebarber.features.client.data.models.BarberSlotStatusDto
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
 import retrofit2.http.Body
@@ -91,6 +93,12 @@ interface ClientApi {
         @Path("round_id") roundId: Int,
         @Body body: BarberGameFinishRequestDto
     ): BarberGameResultDto
+
+    @GET("games/barber-slots/status")
+    suspend fun barberSlotStatus(): BarberSlotStatusDto
+
+    @POST("games/barber-slots/spin")
+    suspend fun spinBarberSlots(): BarberSlotSpinDto
 
     @GET("game-rewards")
     suspend fun availableGameRewards(): List<GameRewardDto>

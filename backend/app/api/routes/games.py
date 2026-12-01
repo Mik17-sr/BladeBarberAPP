@@ -1,7 +1,8 @@
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -12,7 +13,7 @@ from app.api.dependencies import require_roles
 from app.api.schemas import BarberGameFinishInput
 from app.application.common import require_record
 from app.infrastructure.database import get_db, utc_now
-from app.infrastructure.models import BarberGameRound, Client, GameReward, User
+from app.infrastructure.models import BarberGameRound, BarberSlotSpin, Client, GameReward, User
 
 
 router = APIRouter(tags=["Games"])
@@ -24,6 +25,22 @@ MIN_FINISH_ELAPSED_MS = GAME_DURATION_MS - 1_500
 TARGET_SCORE = 8
 REWARD_AMOUNT = Decimal("2000")
 REWARD_VALIDITY_DAYS = 7
+SLOT_SPINS_PER_DAY = 3
+SLOT_REWARD_AMOUNTS = {
+    3: Decimal("2000"),
+    4: Decimal("4000"),
+    5: Decimal("8000"),
+}
+SLOT_SYMBOLS = (
+    "scissors",
+    "comb",
+    "clippers",
+    "razor",
+    "brush",
+    "barber_pole",
+    "soap",
+    "mustache",
+)
 
 TOOLS = (
     ("tijeras", "✂️"),
@@ -56,6 +73,24 @@ def _new_challenge() -> list[dict]:
         }
         for index, (kind, item) in enumerate(items)
     ]
+
+
+def _new_slot_grid() -> list[list[str]]:
+    randomizer = secrets.SystemRandom()
+    symbols = [randomizer.choice(SLOT_SYMBOLS) for _ in range(15)]
+    return [symbols[index:index + 5] for index in range(0, 15, 5)]
+
+
+def _slot_reward_amount(grid: list[list[str]]) -> Decimal | None:
+    best_run = 0
+    for row in grid:
+        run = 0
+        previous = None
+        for symbol in row:
+            run = run + 1 if symbol == previous else 1
+            previous = symbol
+            best_run = max(best_run, run)
+    return SLOT_REWARD_AMOUNTS.get(best_run)
 
 
 def _reward_payload(reward: GameReward) -> dict:
@@ -94,6 +129,18 @@ def _result_payload(db: Session, game_round: BarberGameRound) -> dict:
         "target_score": TARGET_SCORE,
         "won": bool(game_round.won),
         "reward": _reward_payload(reward) if reward else None,
+    }
+
+
+def _slot_spin_payload(db: Session, spin: BarberSlotSpin, now) -> dict:
+    reward = db.get(GameReward, spin.reward_id) if spin.reward_id else None
+    return {
+        "spin_id": spin.id,
+        "spin_number": spin.spin_number,
+        "symbols": json.loads(spin.symbols_json),
+        "spins_remaining": SLOT_SPINS_PER_DAY - spin.spin_number,
+        "reward": _reward_payload(reward) if reward else None,
+        "rewards": _available_rewards(db, spin.client_id, now),
     }
 
 
@@ -190,6 +237,7 @@ def finish_barber_slice_round(
         game_round.won = False
         db.commit()
         return _result_payload(db, game_round)
+
     elapsed_ms = int((now - game_round.started_at).total_seconds() * 1000)
     if elapsed_ms < MIN_FINISH_ELAPSED_MS:
         raise HTTPException(status.HTTP_409_CONFLICT, "The game round is not complete yet.")
@@ -227,3 +275,86 @@ def finish_barber_slice_round(
         game_round.reward_id = reward.id
     db.commit()
     return _result_payload(db, game_round)
+
+
+@router.get("/games/barber-slots/status")
+def barber_slots_status(
+    db: Session = Depends(get_db), user: User = Depends(client_user)
+):
+    client_id = _client_id(db, user)
+    now = utc_now()
+    today = datetime.now(ZoneInfo("America/Bogota")).date()
+    spins = db.scalars(select(BarberSlotSpin).where(
+        BarberSlotSpin.client_id == client_id,
+        BarberSlotSpin.play_date == today,
+    ).order_by(BarberSlotSpin.spin_number)).all()
+    spin_rows = []
+    for spin in spins:
+        reward = db.get(GameReward, spin.reward_id) if spin.reward_id else None
+        spin_rows.append({
+            "spin_id": spin.id,
+            "spin_number": spin.spin_number,
+            "symbols": json.loads(spin.symbols_json),
+            "reward": _reward_payload(reward) if reward else None,
+        })
+    return {
+        "spins_limit": SLOT_SPINS_PER_DAY,
+        "spins_used": len(spins),
+        "spins_remaining": max(0, SLOT_SPINS_PER_DAY - len(spins)),
+        "spins": spin_rows,
+        "rewards": _available_rewards(db, client_id, now),
+    }
+
+
+@router.post("/games/barber-slots/spin", status_code=status.HTTP_201_CREATED)
+def spin_barber_slots(
+    db: Session = Depends(get_db), user: User = Depends(client_user)
+):
+    client_id = _client_id(db, user)
+    db.scalar(
+        select(Client)
+        .where(Client.client_id == client_id)
+        .with_for_update()
+    )
+    today = datetime.now(ZoneInfo("America/Bogota")).date()
+    spins = db.scalars(select(BarberSlotSpin).where(
+        BarberSlotSpin.client_id == client_id,
+        BarberSlotSpin.play_date == today,
+    ).order_by(BarberSlotSpin.spin_number)).all()
+    if len(spins) >= SLOT_SPINS_PER_DAY:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You have used all three spins for today.",
+        )
+
+    now = utc_now()
+    grid = _new_slot_grid()
+    reward_amount = _slot_reward_amount(grid)
+    reward = None
+    if reward_amount is not None:
+        reward = GameReward(
+            client_id=client_id,
+            amount=reward_amount,
+            expires_at=now + timedelta(days=REWARD_VALIDITY_DAYS),
+        )
+        db.add(reward)
+        db.flush()
+
+    spin = BarberSlotSpin(
+        client_id=client_id,
+        play_date=today,
+        spin_number=len(spins) + 1,
+        symbols_json=json.dumps(grid),
+        reward_id=reward.id if reward else None,
+    )
+    db.add(spin)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A spin was already recorded. Refresh the game status.",
+        ) from exc
+    db.refresh(spin)
+    return _slot_spin_payload(db, spin, now)

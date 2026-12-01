@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Table, Text, Time, Column, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, Table, Text, Time, Column, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database import Base, utc_now
@@ -142,6 +142,29 @@ class BarberGameRound(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)
     score: Mapped[int | None] = mapped_column(Integer)
     won: Mapped[bool | None] = mapped_column(Boolean)
+    reward_id: Mapped[int | None] = mapped_column(
+        ForeignKey("game_rewards.id", ondelete="SET NULL")
+    )
+
+
+class BarberSlotSpin(TimestampMixin, Base):
+    __tablename__ = "barber_slot_spins"
+    __table_args__ = (
+        CheckConstraint("spin_number BETWEEN 1 AND 3", name="ck_barber_slot_spins_number"),
+        UniqueConstraint(
+            "client_id", "play_date", "spin_number",
+            name="uq_barber_slot_spins_client_date_number",
+        ),
+        UniqueConstraint("reward_id", name="uq_barber_slot_spins_reward_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(
+        ForeignKey("clients.client_id", ondelete="CASCADE"), nullable=False
+    )
+    play_date: Mapped[date] = mapped_column(Date, nullable=False)
+    spin_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    symbols_json: Mapped[str] = mapped_column(Text, nullable=False)
     reward_id: Mapped[int | None] = mapped_column(
         ForeignKey("game_rewards.id", ondelete="SET NULL")
     )
