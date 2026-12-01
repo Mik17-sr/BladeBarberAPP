@@ -77,6 +77,7 @@ Password recovery uses `POST /auth/password/forgot` with `{"email":"client@examp
 | Authentication | `GET, POST /auth/login`; `POST /auth/register`; `POST /auth/password/forgot`; `GET /auth/password/reset/{token}`; `POST /auth/password/reset`; `POST /auth/logout` |
 | Client | `GET /client/dashboard`; `GET /barbers/{barber_id}/availability`; `POST /appointments`; `GET, PUT /appointments/{appointment_id}/reschedule`; `GET /appointments/available-slots`; `PATCH /appointments/{appointment_id}/cancel`; `GET /appointments/occupied-slots` |
 | Queue, reviews, offers, loyalty | `POST /queue/join`; `DELETE /queue/leave`; `GET, POST /reviews/appointments/{appointment_id}`; `GET /barbers/{barber_id}/reviews`; `GET /promotions/active`; `GET /loyalty/me` |
+| Games and rewards | `GET /games/barber-slice/status`; `POST /games/barber-slice/rounds`; `POST /games/barber-slice/rounds/{round_id}/finish`; `GET /game-rewards` |
 | Posts and notifications | `POST /posts`; `PUT, DELETE /posts/{id}`; `GET /notifications`; `PATCH /notifications/read-all`; `PATCH /notifications/{id}/read` |
 | Administration | `GET /admin/dashboard`; `PUT /admin/profile`, `/admin/password`, `/admin/schedules`, `/admin/barbershop`, `/admin/loyalty/configuration`; `POST /admin/barbers`, `/admin/services`, `/admin/queue/configuration`, `/admin/promotions`, `/admin/loyalty/{client_id}/redeem`, `/admin/inventory`, `/admin/inventory/{id}/stock-in`, `/admin/inventory/{id}/stock-out`, `/admin/inventory/{id}/adjust`, `/admin/expenses`, `/admin/commissions/configuration`, `/admin/commissions/calculate`; `PATCH /admin/barbers/{id}/status`, `/admin/barbershop/status`, `/admin/availability-notices/{id}/respond`, `/admin/promotions/{id}/status`; `POST /admin/queue/deactivate`; `GET /admin/barber-history`, `/admin/loyalty`, `/admin/reports`, `/admin/income`, `/admin/inventory`, `/admin/inventory/{id}/movements`, `/admin/expenses`, `/admin/commissions`; `PUT /admin/promotions/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`; `DELETE /admin/services/{id}`, `/admin/inventory/{id}`, `/admin/expenses/{id}`, `/admin/commissions/configuration/{id}` |
 | Barber | `GET /barber/dashboard`, `/barber/schedule`, `/barber/team`, `/barber/appointments/to-serve`, `/barber/queue`, `/barber/history`; `PUT /barber/profile`, `/barber/password`; `DELETE /barber/posts/{id}`, `/barber/appointments/{appointment_id}`; `PATCH /barber/appointments/{appointment_id}/status`, `/barber/appointments/{id}/reschedule`; `POST /barber/appointments/{id}/complete`, `/barber/queue/{id}/start`, `/barber/queue/{id}/finish`, `/barber/queue/{id}/cancel`, `/barber/services`, `/barber/lunch-blocks`, `/barber/availability-notices` |
@@ -111,7 +112,18 @@ All paths below are relative to the API base URL. Send JSON unless the endpoint 
 | `GET /barber/history` | Optional ISO `start_date`, `end_date`, `page` (1-based; 15 per page) | `data`, `page`, `per_page`, `total`, `stats` |
 | `DELETE /barber/posts/{id}` | None | `message`; only the post owner can delete it |
 
-Appointment objects include `appointment_id`, `appointment_date`, `appointment_time`, `status`, `client_id`, `client`, `barber_id`, `barber`, `services`, `total`, and `duration_minutes`.
+Appointment objects include `appointment_id`, `appointment_date`, `appointment_time`, `status`, `client_id`, `client`, `barber_id`, `barber`, `services`, `subtotal`, `discount`, `total`, and `duration_minutes`. `POST /appointments` accepts an optional `game_reward_id`.
+
+### Barber Slice game and rewards
+
+| Method and path | Request | Successful response |
+|---|---|---|
+| `GET /games/barber-slice/status` | None | `played_today`, `round_state`, `score`, `won`, `target_score`, `reward_amount`, `active_round`, and available `rewards` |
+| `POST /games/barber-slice/rounds` | None | A server-generated daily round with `round_id`, `duration_ms`, `target_score`, `elapsed_ms`, and barber-tool/foam `objects` |
+| `POST /games/barber-slice/rounds/{round_id}/finish` | `{"hits":[{"object_id":"…","elapsed_ms":1234}]}` | Server-calculated `score`, `target_score`, `won`, and optional `reward` |
+| `GET /game-rewards` | None | The authenticated client's unexpired, unredeemed rewards |
+
+Clients can play once per day. Reaching the server-defined target score awards a 2,000 COP reward that expires after seven days. The finish request reports individual object hits; the API validates each object and hit time and calculates the score itself. To reserve a reward for a booking, include its `game_reward_id` in `POST /appointments`; the appointment response reports `subtotal`, `discount`, and `total`. Cancelling the appointment releases an unredeemed reward, while completing the appointment applies the discount to its payment.
 
 ### Notifications
 

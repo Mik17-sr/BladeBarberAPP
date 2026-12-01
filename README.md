@@ -15,7 +15,7 @@ app/src/main/java/com/example/bladebarber/
 └── main/                  # Application y navegacion raiz
 ```
 
-Las pantallas de cliente, barbero y administración consumen la API FastAPI. Incluyen autenticación y perfil, citas y disponibilidad, fila, servicios, horarios, avisos, publicaciones, notificaciones, promociones, fidelidad, reportes, inventario, egresos y comisiones. Las acciones disponibles dependen del rol autenticado y sus permisos en el servidor.
+Las pantallas de cliente, barbero y administración consumen la API FastAPI. Incluyen autenticación y perfil, citas y disponibilidad, fila, servicios, horarios, avisos, publicaciones, notificaciones, promociones, fidelidad, juegos con bonos aplicables a citas, reportes, inventario, egresos y comisiones. Las acciones disponibles dependen del rol autenticado y sus permisos en el servidor.
 
 ## API y autenticacion
 

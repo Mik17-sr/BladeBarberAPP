@@ -66,6 +66,16 @@ class AppointmentInput(InputModel):
     appointment_date: date
     appointment_time: time
     services: list[int] = Field(min_length=1)
+    game_reward_id: int | None = Field(default=None, gt=0)
+
+
+class BarberGameHitInput(InputModel):
+    object_id: str = Field(min_length=1, max_length=64)
+    elapsed_ms: int = Field(ge=0, le=18000)
+
+
+class BarberGameFinishInput(InputModel):
+    hits: list[BarberGameHitInput] = Field(max_length=17)
 
 
 class RescheduleInput(InputModel):

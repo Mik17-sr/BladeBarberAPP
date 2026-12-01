@@ -12,6 +12,7 @@ from app.application.common import (
     create_notification,
     get_services,
     public_user,
+    release_game_reward,
     require_record,
     serialize_model,
     service_payload,
@@ -39,6 +40,7 @@ from app.infrastructure.models import (
     Schedule,
     Service,
     LoyaltyCard,
+    GameReward,
     User,
     appointment_services,
     waitlist_entry_services,
@@ -303,6 +305,7 @@ def update_appointment_state(
     if payload.status == 'confirmed':
         create_notification(db, appointment.client_id, 'appointment_approved', 'Your appointment was confirmed.')
     elif payload.status == 'cancelled':
+        release_game_reward(db, appointment.appointment_id)
         create_notification(db, appointment.client_id, 'appointment_cancelled', 'Your appointment was cancelled.')
     db.commit()
     return {"message": 'Status updated.', 'appointment': appointment_payload(db, appointment)}
@@ -317,6 +320,7 @@ def cancel_appointment(
     if appointment.barber_id != barber_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Appointment not found.')
     appointment.status = 'cancelled'
+    release_game_reward(db, appointment.appointment_id)
     create_notification(db, appointment.client_id, 'appointment_cancelled', 'Your appointment was cancelled by the barber.')
     db.commit()
     return {"message": 'Appointment cancelled.'}
@@ -344,7 +348,14 @@ def complete_appointment(
     if appointment.status not in ('confirmed', 'rescheduled'):
         raise HTTPException(status.HTTP_409_CONFLICT, 'This appointment cannot be completed in its current state.')
     services = services_for_appointment(db, id)
-    total = sum((service.price for service in services), Decimal("0"))
+    subtotal = sum((service.price for service in services), Decimal("0"))
+    reward = db.scalar(select(GameReward).where(
+        GameReward.appointment_id == id,
+    ).with_for_update())
+    discount = min(reward.amount, subtotal) if reward else Decimal("0")
+    total = subtotal - discount
+    if reward:
+        reward.redeemed_at = utc_now()
     payment = Payment(
         appointment_id=id, amount=total, payment_method=str(payload.get('payment_method', "Cash")),
         payment_date=utc_now(),
@@ -354,7 +365,12 @@ def complete_appointment(
     _complete_visit(db, appointment.client_id, bool(payload.get("redeem_benefit", False)))
     create_notification(db, appointment.client_id, 'appointment_approved', 'Your appointment is complete. Thank you for visiting!')
     db.commit()
-    return {"message": "Appointment completed and payment recorded.", 'amount': float(total)}
+    return {
+        "message": "Appointment completed and payment recorded.",
+        "subtotal": float(subtotal),
+        "discount": float(discount),
+        "amount": float(total),
+    }
 
 
 @prefixed.get("/queue")
@@ -444,6 +460,7 @@ def cancel_queue_turn(id: int, db: Session = Depends(get_db), user: User = Depen
     if turn.appointment_id and db.get(Appointment, turn.appointment_id):
         appointment = db.get(Appointment, turn.appointment_id)
         appointment.status = 'cancelled'
+        release_game_reward(db, appointment.appointment_id)
         create_notification(
             db, appointment.client_id, 'appointment_cancelled',
             'Your queue service was cancelled by the barber.',
@@ -544,6 +561,7 @@ def register_availability_notice(
             Appointment.appointment_time == affected, Appointment.status.in_(['pending', 'confirmed']),
         )).all():
             appointment.status = 'cancelled'
+            release_game_reward(db, appointment.appointment_id)
             create_notification(
                 db, appointment.client_id, 'appointment_cancelled',
                 'Your appointment was cancelled due to a barber availability notice.',

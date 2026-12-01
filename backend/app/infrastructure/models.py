@@ -112,6 +112,41 @@ class Appointment(TimestampMixin, Base):
     barber_id: Mapped[int] = mapped_column(ForeignKey('barbers.barber_id', ondelete="CASCADE"), nullable=False)
 
 
+class GameReward(TimestampMixin, Base):
+    __tablename__ = "game_rewards"
+    __table_args__ = (UniqueConstraint("appointment_id", name="uq_game_rewards_appointment_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.client_id", ondelete="CASCADE"), nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    appointment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("appointments.appointment_id", ondelete="SET NULL")
+    )
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class BarberGameRound(Base):
+    __tablename__ = "barber_game_rounds"
+    __table_args__ = (
+        UniqueConstraint("client_id", "play_date", name="uq_barber_game_rounds_client_date"),
+        UniqueConstraint("reward_id", name="uq_barber_game_rounds_reward_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.client_id", ondelete="CASCADE"), nullable=False)
+    play_date: Mapped[date] = mapped_column(Date, nullable=False)
+    objects_json: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    score: Mapped[int | None] = mapped_column(Integer)
+    won: Mapped[bool | None] = mapped_column(Boolean)
+    reward_id: Mapped[int | None] = mapped_column(
+        ForeignKey("game_rewards.id", ondelete="SET NULL")
+    )
+
+
 appointment_services = Table(
     "appointment_services",
     Base.metadata,

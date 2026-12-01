@@ -1,6 +1,11 @@
 package com.example.bladebarber.features.client.data.datasources.remote
 
+import com.example.bladebarber.features.client.data.models.BarberGameFinishRequestDto
+import com.example.bladebarber.features.client.data.models.BarberGameResultDto
+import com.example.bladebarber.features.client.data.models.BarberGameRoundDto
+import com.example.bladebarber.features.client.data.models.BarberGameStatusDto
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
+import com.example.bladebarber.features.client.data.models.GameRewardDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -74,4 +79,19 @@ interface ClientApi {
 
     @GET("loyalty/me")
     suspend fun myLoyalty(): Map<String, Any?>
+
+    @GET("games/barber-slice/status")
+    suspend fun barberGameStatus(): BarberGameStatusDto
+
+    @POST("games/barber-slice/rounds")
+    suspend fun startBarberGame(): BarberGameRoundDto
+
+    @POST("games/barber-slice/rounds/{round_id}/finish")
+    suspend fun finishBarberGame(
+        @Path("round_id") roundId: Int,
+        @Body body: BarberGameFinishRequestDto
+    ): BarberGameResultDto
+
+    @GET("game-rewards")
+    suspend fun availableGameRewards(): List<GameRewardDto>
 }

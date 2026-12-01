@@ -24,6 +24,7 @@ from app.application.common import (
     create_notification,
     get_services,
     public_user,
+    release_game_reward,
     require_record,
     serialize_model,
     service_payload,
@@ -327,6 +328,7 @@ def respond_availability_notice(
         if query is not None:
             for appointment in query.all():
                 appointment.status = 'cancelled'
+                release_game_reward(db, appointment.appointment_id)
                 create_notification(db, appointment.client_id, 'appointment_cancelled', 'Your appointment was cancelled due to an availability notice.')
     db.commit()
     return {

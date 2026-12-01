@@ -1,16 +1,19 @@
 import smtplib
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url
+from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url, utc_now
 from app.core.config import settings
 from app.core.security import hash_password, hash_token
 from app.infrastructure.models import (
     Administrator,
     Appointment,
     Barber,
+    BarberGameRound,
+    GameReward,
     LunchBreak,
     Notification,
     PasswordReset,
@@ -122,6 +125,9 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("POST", "/reviews/appointments/{appointment_id}"),
         ("GET", "/barbers/{barber_id}/reviews"),
         ("GET", "/appointments/occupied-slots"), ("GET", "/promotions/active"),
+        ("GET", "/games/barber-slice/status"), ("GET", "/game-rewards"),
+        ("POST", "/games/barber-slice/rounds"),
+        ("POST", "/games/barber-slice/rounds/{round_id}/finish"),
         ("GET", "/loyalty/me"),
         ("GET", "/posts"), ("POST", "/posts"),
         ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
@@ -474,6 +480,151 @@ def test_client_can_book_and_cancel_appointment(client: TestClient):
     response = client.patch(f"/appointments/{appointment_id}/cancel", headers=headers)
     assert response.status_code == 200
     assert response.json()["message"] == "Appointment cancelled successfully."
+
+
+def test_barber_slice_uses_a_daily_server_scored_round_and_issues_one_reward(client: TestClient):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    started = client.post("/games/barber-slice/rounds", headers=headers)
+    assert started.status_code == 201, started.text
+    game_round = started.json()
+    assert len(game_round["objects"]) == 17
+    assert all(item["icon"] in {"✂️", "🪮", "💈", "🪒", "🧴", "🫧"} for item in game_round["objects"])
+    game_status = client.get("/games/barber-slice/status", headers=headers)
+    assert game_status.status_code == 200
+    assert game_status.json()["target_score"] == 8
+    assert game_status.json()["reward_amount"] == 2000
+
+    early_finish = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": []},
+    )
+    assert early_finish.status_code == 409
+
+    db = SessionLocal()
+    try:
+        stored_round = db.get(BarberGameRound, game_round["round_id"])
+        stored_round.started_at = utc_now() - timedelta(seconds=30)
+        db.commit()
+    finally:
+        db.close()
+
+    targets = [item for item in game_round["objects"] if item["kind"] == "herramienta"][:8]
+    result = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": [
+            {
+                "object_id": item["object_id"],
+                "elapsed_ms": item["spawn_ms"] + item["duration_ms"] // 2,
+            }
+            for item in targets
+        ]},
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["score"] == 8
+    assert result.json()["won"] is True
+    reward_id = result.json()["reward"]["reward_id"]
+    assert result.json()["reward"]["amount"] == 2000
+
+    repeated = client.post(
+        f"/games/barber-slice/rounds/{game_round['round_id']}/finish",
+        headers=headers,
+        json={"hits": []},
+    )
+    assert repeated.status_code == 200
+    assert repeated.json()["reward"]["reward_id"] == reward_id
+    assert client.post("/games/barber-slice/rounds", headers=headers).status_code == 409
+    available = client.get("/game-rewards", headers=headers)
+    assert available.status_code == 200
+    assert [row["reward_id"] for row in available.json()] == [reward_id]
+
+
+def test_game_reward_is_reserved_released_on_cancel_and_applied_to_payment(client: TestClient):
+    client_token = register_and_login(client)
+    client_headers = {"Authorization": f"Bearer {client_token}"}
+    client_db = SessionLocal()
+    try:
+        client_id = client_db.query(User).filter_by(username="test_client").one().user_id
+        barber_user = User(
+            name="Reward Barber",
+            email="reward_barber@example.com",
+            username="reward_barber",
+            password_hash=hash_password("password123"),
+            role="barber",
+            is_active=True,
+        )
+        service = Service(name="Reward haircut", price=5000, duration_minutes=30)
+        reward = GameReward(
+            client_id=client_id,
+            amount=Decimal("2000"),
+            expires_at=utc_now() + timedelta(days=7),
+        )
+        client_db.add_all([barber_user, service, reward])
+        client_db.flush()
+        client_db.add(Barber(barber_id=barber_user.user_id))
+        barber_id, service_id, reward_id = barber_user.user_id, service.service_id, reward.id
+        client_db.commit()
+    finally:
+        client_db.close()
+
+    def book(time_value: str):
+        return client.post("/appointments", headers=client_headers, json={
+            "barber_id": barber_id,
+            "appointment_date": (date.today() + timedelta(days=1)).isoformat(),
+            "appointment_time": time_value,
+            "services": [service_id],
+            "game_reward_id": reward_id,
+        })
+
+    appointment_response = book("16:00")
+    assert appointment_response.status_code == 201, appointment_response.text
+    appointment = appointment_response.json()["appointment"]
+    appointment_id = appointment["appointment_id"]
+    assert appointment["subtotal"] == 5000
+    assert appointment["discount"] == 2000
+    assert appointment["total"] == 3000
+    assert book("17:00").status_code == 409
+
+    cancelled = client.patch(f"/appointments/{appointment_id}/cancel", headers=client_headers)
+    assert cancelled.status_code == 200
+    client_db = SessionLocal()
+    try:
+        assert client_db.get(GameReward, reward_id).appointment_id is None
+    finally:
+        client_db.close()
+
+    appointment_response = book("17:00")
+    assert appointment_response.status_code == 201, appointment_response.text
+    appointment_id = appointment_response.json()["appointment"]["appointment_id"]
+    barber_login = client.post("/auth/login", json={
+        "username": "reward_barber",
+        "password": "password123",
+    })
+    barber_headers = {"Authorization": f"Bearer {barber_login.json()['access_token']}"}
+    confirmed = client.patch(
+        f"/barber/appointments/{appointment_id}/status",
+        headers=barber_headers,
+        json={"status": "confirmed"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    completed = client.post(
+        f"/barber/appointments/{appointment_id}/complete",
+        headers=barber_headers,
+        json={"payment_method": "Cash"},
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["subtotal"] == 5000
+    assert completed.json()["discount"] == 2000
+    assert completed.json()["amount"] == 3000
+    client_db = SessionLocal()
+    try:
+        assert client_db.query(Payment).filter_by(appointment_id=appointment_id).one().amount == 3000
+        assert client_db.get(GameReward, reward_id).redeemed_at is not None
+    finally:
+        client_db.close()
 
 
 def test_admin_inventory_tracks_stock_movements(client: TestClient):
