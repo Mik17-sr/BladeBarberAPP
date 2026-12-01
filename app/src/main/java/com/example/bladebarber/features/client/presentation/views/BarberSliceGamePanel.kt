@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -46,7 +45,6 @@ import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.R
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.models.BarberGameFinishRequestDto
 import com.example.bladebarber.features.client.data.models.BarberGameHitDto
 import com.example.bladebarber.features.client.data.models.BarberGameObjectDto
@@ -54,20 +52,18 @@ import com.example.bladebarber.features.client.data.models.BarberGameResultDto
 import com.example.bladebarber.features.client.data.models.BarberGameRoundDto
 import com.example.bladebarber.features.client.data.models.BarberGameStatusDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import kotlin.math.max
 import kotlin.math.sqrt
 
 @Composable
 fun BarberSliceGamePanel(
-    api: ClientApi,
+    viewModel: ClientWorkflowViewModel,
     hitTimes: Map<String, Int>,
     onHitTimesChanged: (Map<String, Int>) -> Unit,
     showRewards: Boolean = true,
     onRewardsChanged: (List<GameRewardDto>) -> Unit = {}
 ) {
-    val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<BarberGameStatusDto?>(null) }
     var round by remember { mutableStateOf<BarberGameRoundDto?>(null) }
     var result by remember { mutableStateOf<BarberGameResultDto?>(null) }
@@ -81,28 +77,26 @@ fun BarberSliceGamePanel(
     val resultFailedMessage = stringResource(R.string.game_result_failed)
     val startFailedMessage = stringResource(R.string.game_start_failed)
 
-    suspend fun refreshStatus() {
-        val refreshed = api.barberGameStatus()
-        status = refreshed
-        onRewardsChanged(refreshed.rewards)
-        if (round == null && refreshed.activeRound != null) {
-            round = refreshed.activeRound
-            elapsedMs = refreshed.activeRound.elapsedMs.toLong()
-        }
+    fun refreshStatus() {
+        loading = true
+        viewModel.loadBarberGameStatus(
+            onSuccess = { refreshed ->
+                status = refreshed
+                onRewardsChanged(refreshed.rewards)
+                if (round == null && refreshed.activeRound != null) {
+                    round = refreshed.activeRound
+                    elapsedMs = refreshed.activeRound.elapsedMs.toLong()
+                }
+                loading = false
+            },
+            onError = { message ->
+                error = message.ifBlank { loadFailedMessage }
+                loading = false
+            }
+        )
     }
 
-    LaunchedEffect(api) {
-        loading = true
-        try {
-            refreshStatus()
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: loadFailedMessage
-        } finally {
-            loading = false
-        }
-    }
+    LaunchedEffect(viewModel) { refreshStatus() }
 
     LaunchedEffect(round?.id) {
         val activeRound = round ?: return@LaunchedEffect
@@ -116,33 +110,45 @@ fun BarberSliceGamePanel(
         elapsedMs = activeRound.durationMs.toLong()
         submitting = true
         error = null
-        try {
-            result = api.finishBarberGame(
-                activeRound.id,
-                BarberGameFinishRequestDto(
+        viewModel.finishBarberGame(
+            activeRound.id,
+            BarberGameFinishRequestDto(
                     hits = latestHitTimes.value.map { (objectId, hitElapsedMs) ->
                         BarberGameHitDto(objectId = objectId, elapsedMs = hitElapsedMs)
                     }
+            ),
+            onSuccess = { finished ->
+                result = finished
+                viewModel.loadBarberGameStatus(
+                    onSuccess = { refreshed ->
+                        status = refreshed
+                        onRewardsChanged(refreshed.rewards)
+                        round = null
+                        submitting = false
+                    },
+                    onError = { message ->
+                        error = message.ifBlank { resultFailedMessage }
+                        round = null
+                        submitting = false
+                    }
                 )
-            )
-            status = api.barberGameStatus()
-            onRewardsChanged(status!!.rewards)
-            round = null
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: resultFailedMessage
-            round = null
-            try {
-                status = api.barberGameStatus()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (refreshException: Exception) {
-                error = refreshException.message ?: error
+            },
+            onError = { message ->
+                error = message.ifBlank { resultFailedMessage }
+                round = null
+                viewModel.loadBarberGameStatus(
+                    onSuccess = { refreshed ->
+                        status = refreshed
+                        onRewardsChanged(refreshed.rewards)
+                        submitting = false
+                    },
+                    onError = { refreshMessage ->
+                        error = refreshMessage.ifBlank { message }
+                        submitting = false
+                    }
+                )
             }
-        } finally {
-            submitting = false
-        }
+        )
     }
 
     val currentRound = round
@@ -225,11 +231,10 @@ fun BarberSliceGamePanel(
                     Button(
                         enabled = !loading && !submitting,
                         onClick = {
-                            scope.launch {
-                                loading = true
-                                error = null
-                                try {
-                                    val started = api.startBarberGame()
+                            loading = true
+                            error = null
+                            viewModel.startBarberGame(
+                                onSuccess = { started ->
                                     round = started
                                     onHitTimesChanged(emptyMap())
                                     elapsedMs = started.elapsedMs.toLong()
@@ -239,21 +244,13 @@ fun BarberSliceGamePanel(
                                         roundState = "in_progress",
                                         activeRound = started
                                     )
-                                } catch (exception: CancellationException) {
-                                    throw exception
-                                } catch (exception: Exception) {
-                                    error = exception.message ?: startFailedMessage
-                                    try {
-                                        refreshStatus()
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (refreshException: Exception) {
-                                        error = refreshException.message ?: error
-                                    }
-                                } finally {
                                     loading = false
+                                },
+                                onError = { message ->
+                                    error = message.ifBlank { startFailedMessage }
+                                    refreshStatus()
                                 }
-                            }
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {

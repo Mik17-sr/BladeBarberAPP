@@ -36,11 +36,10 @@ import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.models.BarberSlotSpinDto
 import com.example.bladebarber.features.client.data.models.BarberSlotStatusDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
-import kotlinx.coroutines.CancellationException
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -60,7 +59,7 @@ private val slotSymbolKeys = slotSymbols.keys.toList()
 
 @Composable
 fun BarberSlotGamePanel(
-    api: ClientApi,
+    viewModel: ClientWorkflowViewModel,
     onRewardsChanged: (List<GameRewardDto>) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -73,26 +72,24 @@ fun BarberSlotGamePanel(
     val loadFailed = stringResource(R.string.barber_slot_load_failed)
     val spinFailed = stringResource(R.string.barber_slot_spin_failed)
 
-    suspend fun refreshStatus() {
-        val refreshed = api.barberSlotStatus()
-        status = refreshed
-        latestSpin = refreshed.spins.lastOrNull()
-        displayGrid = latestSpin?.symbols.orEmpty()
-        onRewardsChanged(refreshed.rewards)
+    fun refreshStatus() {
+        loading = true
+        viewModel.loadBarberSlotStatus(
+            onSuccess = { refreshed ->
+                status = refreshed
+                latestSpin = refreshed.spins.lastOrNull()
+                displayGrid = latestSpin?.symbols.orEmpty()
+                onRewardsChanged(refreshed.rewards)
+                loading = false
+            },
+            onError = { message ->
+                error = message.ifBlank { loadFailed }
+                loading = false
+            }
+        )
     }
 
-    LaunchedEffect(api) {
-        loading = true
-        try {
-            refreshStatus()
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: loadFailed
-        } finally {
-            loading = false
-        }
-    }
+    LaunchedEffect(viewModel) { refreshStatus() }
 
     LaunchedEffect(spinning) {
         while (spinning) {
@@ -131,11 +128,11 @@ fun BarberSlotGamePanel(
         Button(
             enabled = !loading && !spinning && status != null && spinsRemaining > 0,
             onClick = {
-                scope.launch {
-                    spinning = true
-                    error = null
-                    try {
-                        val result = api.spinBarberSlots()
+                spinning = true
+                error = null
+                viewModel.spinBarberSlots(
+                    onSuccess = { result ->
+                        scope.launch {
                         delay(1_200)
                         latestSpin = result
                         displayGrid = result.symbols
@@ -146,21 +143,15 @@ fun BarberSlotGamePanel(
                             rewards = result.rewards
                         )
                         onRewardsChanged(result.rewards)
-                    } catch (exception: CancellationException) {
-                        throw exception
-                    } catch (exception: Exception) {
-                        error = exception.message ?: spinFailed
-                        try {
-                            refreshStatus()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (refreshException: Exception) {
-                            error = refreshException.message ?: error
-                        }
-                    } finally {
                         spinning = false
+                        }
+                    },
+                    onError = { message ->
+                        error = message.ifBlank { spinFailed }
+                        spinning = false
+                        refreshStatus()
                     }
-                }
+                )
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -175,19 +166,8 @@ fun BarberSlotGamePanel(
         if (status == null && !loading) {
             OutlinedButton(
                 onClick = {
-                    scope.launch {
-                        loading = true
-                        error = null
-                        try {
-                            refreshStatus()
-                        } catch (exception: CancellationException) {
-                            throw exception
-                        } catch (exception: Exception) {
-                            error = exception.message ?: loadFailed
-                        } finally {
-                            loading = false
-                        }
-                    }
+                    error = null
+                    refreshStatus()
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

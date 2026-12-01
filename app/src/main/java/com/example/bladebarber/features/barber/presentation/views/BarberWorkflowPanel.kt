@@ -21,34 +21,31 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
-import kotlinx.coroutines.launch
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowAction
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 
 @Composable
 fun BarberWorkflowPanel(
     section: String,
     barberName: String,
-    api: BarberApi,
-    sharedApi: SharedApi,
-    onPasswordChanged: () -> Unit
+    viewModel: BarberWorkflowViewModel
 ) {
-    val scope = rememberCoroutineScope()
-    var data by remember(section) { mutableStateOf<Any?>(null) }
-    var loading by remember(section) { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val data = uiState.data
+    val loading = uiState.isLoading
+    val busy = uiState.isBusy
+    val error = uiState.errorMessage
+    val message = uiState.message
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -71,57 +68,31 @@ fun BarberWorkflowPanel(
     var rescheduleDateTime by remember { mutableStateOf("") }
     var rescheduleReason by remember { mutableStateOf("") }
 
-    suspend fun reload() {
-        loading = true
-        error = null
-        try {
-            data = when (section) {
-                "Today", "Appointments" -> api.dashboard()
-                "Team" -> api.team()
-                "Schedule" -> api.schedule()
-                "Shop" -> api.shop()
-                "Services", "ServiceNew" -> api.dashboard()
-                "Lunch" -> api.schedule(selectedDate = lunchDate.ifBlank { null })
-                "News" -> api.dashboard()
-                "History" -> api.history()
-                "Notifications" -> sharedApi.notifications()
-                "EditProfile" -> api.profile()
-                "Password" -> null
-                else -> api.dashboard()
-            }
-            if (section == "EditProfile") {
-                val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
-                name = user?.get("name")?.toString().orEmpty()
-                email = user?.get("email")?.toString().orEmpty()
-                phone = user?.get("phone")?.toString().orEmpty()
-                specialty = user?.get("specialty")?.toString().orEmpty()
-                bio = user?.get("bio")?.toString().orEmpty()
-            }
-        } catch (exception: Exception) {
-            error = exception.message ?: "No se pudo cargar la información."
-        } finally {
-            loading = false
-        }
+    fun perform(
+        action: BarberWorkflowAction,
+        reloadAfter: Boolean = true,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModel.perform(
+            action = action,
+            section = section,
+            lunchDate = lunchDate,
+            reloadAfter = reloadAfter,
+            onSuccess = onSuccess
+        )
     }
 
-    fun perform(logOutAfter: Boolean = false, action: suspend () -> Any?) {
-        scope.launch {
-            busy = true
-            error = null
-            message = null
-            try {
-                val result = action()
-                message = (result as? Map<*, *>)?.get("message")?.toString() ?: "Operación completada."
-                if (logOutAfter) onPasswordChanged() else reload()
-            } catch (exception: Exception) {
-                error = exception.message ?: "No se pudo completar la operación."
-            } finally {
-                busy = false
-            }
+    LaunchedEffect(section) { viewModel.load(section, lunchDate) }
+    LaunchedEffect(section, data) {
+        if (section == "EditProfile") {
+            val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
+            name = user?.get("name")?.toString().orEmpty()
+            email = user?.get("email")?.toString().orEmpty()
+            phone = user?.get("phone")?.toString().orEmpty()
+            specialty = user?.get("specialty")?.toString().orEmpty()
+            bio = user?.get("bio")?.toString().orEmpty()
         }
     }
-
-    LaunchedEffect(section) { reload() }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -164,20 +135,20 @@ fun BarberWorkflowPanel(
                                 if (status == "pending") {
                                     OutlinedButton(
                                         enabled = !busy,
-                                        onClick = { perform { api.updateAppointmentStatus(id, mapOf("status" to "confirmed")) } },
+                                        onClick = { perform(BarberWorkflowAction.UpdateAppointmentStatus(id, "confirmed")) },
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Confirmar") }
                                 }
                                 if (status == "confirmed" || status == "rescheduled") {
                                     Button(
                                         enabled = !busy,
-                                        onClick = { perform { api.completeAppointment(id, mapOf("payment_method" to "Cash")) } },
+                                        onClick = { perform(BarberWorkflowAction.CompleteAppointment(id)) },
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Completar") }
                                 }
                                 OutlinedButton(
                                     enabled = !busy,
-                                    onClick = { perform { api.cancelAppointment(id) } },
+                                    onClick = { perform(BarberWorkflowAction.CancelAppointment(id)) },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Cancelar") }
                             }
@@ -199,16 +170,17 @@ fun BarberWorkflowPanel(
                             enabled = !busy,
                             onClick = {
                                 if (rescheduleDateTime.isBlank() || rescheduleReason.isBlank()) {
-                                    error = "Indica fecha, hora y motivo."
-                                } else perform {
-                                    val result = api.rescheduleAppointment(
+                                    viewModel.showError("Indica fecha, hora y motivo.")
+                                } else perform(
+                                    BarberWorkflowAction.RescheduleAppointment(
                                         id,
                                         mapOf("new_time" to rescheduleDateTime, "reschedule_reason" to rescheduleReason)
-                                    )
-                                    rescheduleId = null
-                                    rescheduleReason = ""
-                                    result
-                                }
+                                    ),
+                                    onSuccess = {
+                                        rescheduleId = null
+                                        rescheduleReason = ""
+                                    }
+                                )
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Enviar solicitud") }
@@ -267,9 +239,9 @@ fun BarberWorkflowPanel(
                             val price = servicePrice.toDoubleOrNull()
                             val duration = serviceDuration.toIntOrNull()
                             if (serviceName.isBlank() || price == null || duration == null || duration < 1) {
-                                error = "Completa un nombre, precio y duración válidos."
-                            } else perform(logOutAfter = true) {
-                                api.createService(
+                                viewModel.showError("Completa un nombre, precio y duración válidos.")
+                            } else perform(
+                                BarberWorkflowAction.CreateService(
                                     mapOf(
                                         "name" to serviceName,
                                         "description" to serviceDescription.ifBlank { null },
@@ -277,7 +249,7 @@ fun BarberWorkflowPanel(
                                         "duration_minutes" to duration
                                     )
                                 )
-                            }
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Crear servicio") }
@@ -295,10 +267,12 @@ fun BarberWorkflowPanel(
                         enabled = !busy,
                         onClick = {
                             if (lunchDate.isBlank() || lunchTime !in setOf("12:00", "13:00")) {
-                                error = "Indica una fecha y una hora de inicio válida."
-                            } else perform {
-                                api.createLunchBlock(mapOf("date" to lunchDate, "start_time" to lunchTime))
-                            }
+                                viewModel.showError("Indica una fecha y una hora de inicio válida.")
+                            } else perform(
+                                BarberWorkflowAction.CreateLunchBlock(
+                                    mapOf("date" to lunchDate, "start_time" to lunchTime)
+                                )
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Registrar descanso") }
@@ -324,11 +298,11 @@ fun BarberWorkflowPanel(
                             if (noticeDate.isBlank() || noticeReason.isBlank() ||
                                 noticeType !in setOf("no_show", "advance_cancellation", "other")
                             ) {
-                                error = "Completa fecha, motivo y un tipo de aviso válido."
+                                viewModel.showError("Completa fecha, motivo y un tipo de aviso válido.")
                             } else {
                                 val body = mutableMapOf("date" to noticeDate, "type" to noticeType, "reason" to noticeReason)
                                 if (affectedTime.isNotBlank()) body["affected_time"] = affectedTime
-                                perform { api.createAvailabilityNotice(body) }
+                                perform(BarberWorkflowAction.CreateAvailabilityNotice(body))
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -352,7 +326,7 @@ fun BarberWorkflowPanel(
                 val notifications = (data as? Map<*, *>)?.get("notifications").asMapList()
                 Button(
                     enabled = !busy,
-                    onClick = { perform { sharedApi.markAllNotificationsRead() } },
+                    onClick = { perform(BarberWorkflowAction.MarkAllNotificationsRead) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Marcar todas como leídas") }
                 notifications.forEach { row ->
@@ -363,7 +337,7 @@ fun BarberWorkflowPanel(
                         if (id != null && row["read"] != true) {
                             OutlinedButton(
                                 enabled = !busy,
-                                onClick = { perform { sharedApi.markNotificationRead(id) } }
+                                onClick = { perform(BarberWorkflowAction.MarkNotificationRead(id)) }
                             ) { Text("Marcar leída") }
                         }
                     }
@@ -379,8 +353,8 @@ fun BarberWorkflowPanel(
                 Button(
                     enabled = !busy,
                     onClick = {
-                        perform {
-                            api.updateProfile(
+                        perform(
+                            BarberWorkflowAction.UpdateProfile(
                                 mapOf(
                                     "name" to name,
                                     "email" to email,
@@ -389,7 +363,7 @@ fun BarberWorkflowPanel(
                                     "bio" to bio
                                 )
                             )
-                        }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Guardar perfil") }
@@ -403,16 +377,16 @@ fun BarberWorkflowPanel(
                     enabled = !busy,
                     onClick = {
                         if (newPassword.length < 8 || newPassword != confirmation) {
-                            error = "La contraseña debe tener 8 caracteres y coincidir con la confirmación."
-                        } else perform {
-                            api.updatePassword(
+                            viewModel.showError("La contraseña debe tener 8 caracteres y coincidir con la confirmación.")
+                        } else perform(
+                            BarberWorkflowAction.UpdatePassword(
                                 mapOf(
                                     "current_password" to currentPassword,
                                     "password" to newPassword,
                                     "password_confirmation" to confirmation
                                 )
                             )
-                        }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Actualizar contraseña") }

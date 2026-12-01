@@ -33,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,16 +41,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.admin.data.datasources.remote.AdminApi
 import com.example.bladebarber.features.admin.data.datasources.remote.AdminAppointmentDto
-import com.example.bladebarber.features.admin.data.datasources.remote.AdminMessageResponse
+import com.example.bladebarber.features.admin.data.datasources.remote.AdminReportsDto
 import com.example.bladebarber.features.admin.data.datasources.remote.AdminPasswordUpdateRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.AdminProfileUpdateRequest
-import com.example.bladebarber.features.admin.data.datasources.remote.AdminReportsDto
 import com.example.bladebarber.features.admin.data.datasources.remote.AvailabilityNoticeDecisionRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.BarberHistoryDto
 import com.example.bladebarber.features.admin.data.datasources.remote.BarbershopUpdateRequest
@@ -63,7 +61,6 @@ import com.example.bladebarber.features.admin.data.datasources.remote.CreateBarb
 import com.example.bladebarber.features.admin.data.datasources.remote.ExpenseRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.InventoryAdjustmentRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.InventoryCreateRequest
-import com.example.bladebarber.features.admin.data.datasources.remote.InventoryMovementDto
 import com.example.bladebarber.features.admin.data.datasources.remote.InventoryQuantityRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.InventoryUpdateRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.LoyaltyConfigurationRequest
@@ -72,13 +69,12 @@ import com.example.bladebarber.features.admin.data.datasources.remote.QueueConfi
 import com.example.bladebarber.features.admin.data.datasources.remote.ScheduleHoursRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.ScheduleUpdateRequest
 import com.example.bladebarber.features.admin.data.datasources.remote.ServiceCreateRequest
-import com.example.bladebarber.features.admin.data.datasources.remote.CreateBarberResponse
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowAction
+import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowRequest
+import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowViewModel
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.NumberFormat
@@ -92,23 +88,22 @@ import java.util.TimeZone
 @Composable
 fun AdminWorkflowPanel(
     section: String,
-    adminApi: AdminApi?,
-    sharedApi: SharedApi?,
+    viewModel: AdminWorkflowViewModel?,
     onNavigate: (AdminSection) -> Unit,
     onPasswordChanged: () -> Unit
 ) {
-    if (adminApi == null || sharedApi == null) {
+    if (viewModel == null) {
         Text("La vista previa no tiene conexión con el servidor.", color = BladeTextSecondary)
         return
     }
 
-    val scope = rememberCoroutineScope()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var data by remember(section) { mutableStateOf<Any?>(null) }
-    var loading by remember(section) { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
+    val data = uiState.data
+    val loading = uiState.isLoading
+    val busy = uiState.isBusy
+    val error = uiState.errorMessage
+    val message = uiState.message
     var name by remember(section) { mutableStateOf("") }
     var username by remember(section) { mutableStateOf("") }
     var email by remember(section) { mutableStateOf("") }
@@ -150,14 +145,14 @@ fun AdminWorkflowPanel(
     var effectiveFrom by remember { mutableStateOf("") }
     var effectiveUntil by remember { mutableStateOf("") }
     var serviceId by remember { mutableStateOf("") }
-    var savedSchedules by remember { mutableStateOf<List<Map<*, *>>>(emptyList()) }
+    val savedSchedules = uiState.schedules
     var editingPromotionId by remember { mutableStateOf<Int?>(null) }
     var inventoryItemId by remember { mutableStateOf<Int?>(null) }
     var stockAmount by remember { mutableStateOf("") }
     var stockReason by remember { mutableStateOf("") }
     var adjustedQuantity by remember { mutableStateOf("") }
-    var movementRows by remember { mutableStateOf<List<InventoryMovementDto>>(emptyList()) }
-    var movementItemId by remember { mutableStateOf<Int?>(null) }
+    val movementRows = uiState.movementRows
+    val movementItemId = uiState.movementItemId
     var expenseId by remember { mutableStateOf<Int?>(null) }
     var itemName by remember { mutableStateOf("") }
     var itemUnit by remember { mutableStateOf("") }
@@ -170,113 +165,78 @@ fun AdminWorkflowPanel(
     var postContent by remember { mutableStateOf("") }
     var selectedPostImage by remember { mutableStateOf<Uri?>(null) }
 
-    error?.let { message ->
+    error?.let { errorMessage ->
         AlertDialog(
-            onDismissRequest = { error = null },
+            onDismissRequest = viewModel::dismissError,
             title = { Text("No se pudo completar") },
-            text = { Text(message) },
+            text = { Text(errorMessage) },
             confirmButton = {
-                TextButton(onClick = { error = null }) { Text("Entendido") }
+                TextButton(onClick = viewModel::dismissError) { Text("Entendido") }
             }
         )
     }
 
-    suspend fun reload() {
-        loading = true
-        error = null
-        try {
-            data = when (section) {
-                "ProfileView", "ProfileEdit" -> adminApi.profile()
-                "PostsWall" -> sharedApi.posts()
-                "NovedadesAdmin" -> adminApi.availabilityNotices()
-                "FilaConfig" -> adminApi.queueConfiguration()
-                "HistorialBarberos" -> adminApi.barberHistory(
-                    startDate = historyStartDate.ifBlank { null },
-                    endDate = historyEndDate.ifBlank { null }
-                )
-                "FidelidadConfig" -> adminApi.loyalty()
-                "Notificaciones" -> sharedApi.notifications()
-                "Comisiones" -> mapOf(
-                    "commissions" to adminApi.commissions(
-                        startDate = commissionStartDate.ifBlank { null },
-                        endDate = commissionEndDate.ifBlank { null }
-                    ),
-                    "configurations" to adminApi.commissionConfigurations()
-                )
-                "Reportes" -> adminApi.reports(reportStartDate, reportEndDate)
-                "Ingresos" -> adminApi.income(
-                    startDate = incomeStartDate.ifBlank { null },
-                    endDate = incomeEndDate.ifBlank { null }
-                )
-                "InventarioEgresos" -> mapOf(
-                    "inventory" to adminApi.inventory(),
-                    "expenses" to adminApi.expenses()
-                )
-                else -> adminApi.dashboard()
-            }
-            if (section == "ProfileEdit") {
-                val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
-                name = user?.get("name")?.toString().orEmpty()
-                username = user?.get("username")?.toString().orEmpty()
-                email = user?.get("email")?.toString().orEmpty()
-                phone = user?.get("phone")?.toString().orEmpty()
-            }
-            if (section == "Barberia") {
-                val settings = (data as? Map<*, *>)?.get("settings") as? Map<*, *>
-                businessName = settings?.get("business_name")?.toString().orEmpty()
-                openTime = settings?.get("opening_time")?.toString()?.take(5) ?: "08:00"
-                closeTime = settings?.get("closing_time")?.toString()?.take(5) ?: "20:00"
-            }
-            if (section == "FidelidadConfig") {
-                val loyalty = data as? Map<*, *>
-                visitsThreshold = loyalty?.get("visit_threshold")?.toString() ?: "10"
-                benefitDescription = loyalty?.get("benefit_description")?.toString().orEmpty()
-            }
-            if (section == "FilaConfig") {
-                val configuration = (data as? Map<*, *>)?.get("configuration") as? Map<*, *>
-                queueStart = configuration?.get("start_date")?.toString().orEmpty()
-                queueEnd = configuration?.get("end_date")?.toString().orEmpty()
-                queueInterval = configuration?.get("service_interval_minutes")?.toString() ?: "30"
-            }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: "No se pudo cargar la información."
-        } finally {
-            loading = false
-        }
+    fun requestForSection(): AdminWorkflowRequest = when (section) {
+        "HistorialBarberos" -> AdminWorkflowRequest(
+            section,
+            historyStartDate.ifBlank { null },
+            historyEndDate.ifBlank { null }
+        )
+        "Comisiones" -> AdminWorkflowRequest(
+            section,
+            commissionStartDate.ifBlank { null },
+            commissionEndDate.ifBlank { null }
+        )
+        "Reportes" -> AdminWorkflowRequest(section, reportStartDate, reportEndDate)
+        "Ingresos" -> AdminWorkflowRequest(
+            section,
+            incomeStartDate.ifBlank { null },
+            incomeEndDate.ifBlank { null }
+        )
+        else -> AdminWorkflowRequest(section)
     }
 
     fun perform(
-        logOutAfter: Boolean = false,
-        onSuccess: () -> Unit = {},
-        action: suspend () -> Any?
+        action: AdminWorkflowAction,
+        reloadAfter: Boolean = true,
+        onSuccess: (Any?) -> Unit = {}
     ) {
-        scope.launch {
-            busy = true
-            error = null
-            message = null
-            try {
-                val result = action()
-                message = when (result) {
-                    is AdminMessageResponse -> result.message
-                    is CreateBarberResponse -> result.message
-                    is Map<*, *> -> result["message"]?.toString()
-                    else -> null
-                } ?: "Operación completada."
-                onSuccess()
-                if (logOutAfter) onPasswordChanged() else reload()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                error = exception.message ?: "No se pudo completar la operación."
-            } finally {
-                busy = false
-            }
-        }
+        viewModel.perform(
+            action = action,
+            request = requestForSection(),
+            reloadAfter = reloadAfter,
+            onSuccess = onSuccess
+        )
     }
 
-    LaunchedEffect(section) { reload() }
+    LaunchedEffect(section) { viewModel.load(requestForSection()) }
+
+    LaunchedEffect(section, data) {
+        if (section == "ProfileEdit") {
+            val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
+            name = user?.get("name")?.toString().orEmpty()
+            username = user?.get("username")?.toString().orEmpty()
+            email = user?.get("email")?.toString().orEmpty()
+            phone = user?.get("phone")?.toString().orEmpty()
+        }
+        if (section == "Barberia") {
+            val settings = (data as? Map<*, *>)?.get("settings") as? Map<*, *>
+            businessName = settings?.get("business_name")?.toString().orEmpty()
+            openTime = settings?.get("opening_time")?.toString()?.take(5) ?: "08:00"
+            closeTime = settings?.get("closing_time")?.toString()?.take(5) ?: "20:00"
+        }
+        if (section == "FidelidadConfig") {
+            val loyalty = data as? Map<*, *>
+            visitsThreshold = loyalty?.get("visit_threshold")?.toString() ?: "10"
+            benefitDescription = loyalty?.get("benefit_description")?.toString().orEmpty()
+        }
+        if (section == "FilaConfig") {
+            val configuration = (data as? Map<*, *>)?.get("configuration") as? Map<*, *>
+            queueStart = configuration?.get("start_date")?.toString().orEmpty()
+            queueEnd = configuration?.get("end_date")?.toString().orEmpty()
+            queueInterval = configuration?.get("service_interval_minutes")?.toString() ?: "30"
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -316,16 +276,17 @@ fun AdminWorkflowPanel(
                 Button(
                     enabled = !busy,
                     onClick = {
-                        perform(onSuccess = { onNavigate(AdminSection.ProfileView) }) {
-                            adminApi.updateProfile(
+                        perform(
+                            action = AdminWorkflowAction.UpdateProfile(
                                 AdminProfileUpdateRequest(
                                     name = name.trim(),
                                     username = username.trim(),
                                     email = email.trim(),
                                     phone = phone.trim()
                                 )
-                            )
-                        }
+                            ),
+                            onSuccess = { onNavigate(AdminSection.ProfileView) }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Guardar perfil") }
@@ -338,16 +299,18 @@ fun AdminWorkflowPanel(
                     enabled = !busy,
                     onClick = {
                         if (newPassword.length < 8 || newPassword != confirmation) {
-                            error = "La contraseña debe tener 8 caracteres y coincidir con la confirmación."
-                        } else perform(logOutAfter = true) {
-                            adminApi.updatePassword(
+                            viewModel.showError("La contraseña debe tener 8 caracteres y coincidir con la confirmación.")
+                        } else perform(
+                            action = AdminWorkflowAction.UpdatePassword(
                                 AdminPasswordUpdateRequest(
                                     currentPassword = currentPassword,
                                     password = newPassword,
                                     passwordConfirmation = confirmation
                                 )
-                            )
-                        }
+                            ),
+                            reloadAfter = false,
+                            onSuccess = { onPasswordChanged() }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Actualizar contraseña") }
@@ -375,7 +338,7 @@ fun AdminWorkflowPanel(
                             ) { Text("Editar") }
                             OutlinedButton(
                                 enabled = !busy,
-                                onClick = { perform { sharedApi.deletePost(id) } },
+                                onClick = { perform(AdminWorkflowAction.DeletePost(id)) },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Eliminar") }
                         }
@@ -388,18 +351,18 @@ fun AdminWorkflowPanel(
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
                     onClick = {
-                        perform(onSuccess = {
-                            editingPostId = null
-                            postContent = ""
-                            selectedPostImage = null
-                            onNavigate(AdminSection.PostsWall)
-                        }) {
-                            val body = postContent.toRequestBody("text/plain".toMediaType())
-                            val image = selectedPostImage?.let(context::createPostImagePart)
-                            val id = editingPostId
-                            if (id == null) sharedApi.createPost(body, image)
-                            else sharedApi.updatePost(id, body, image)
-                        }
+                        val body = postContent.toRequestBody("text/plain".toMediaType())
+                        val image = selectedPostImage?.let(context::createPostImagePart)
+                        perform(
+                            action = AdminWorkflowAction.SavePost(editingPostId, body, image),
+                            reloadAfter = false,
+                            onSuccess = {
+                                editingPostId = null
+                                postContent = ""
+                                selectedPostImage = null
+                                onNavigate(AdminSection.PostsWall)
+                            }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
@@ -416,7 +379,7 @@ fun AdminWorkflowPanel(
                             Text("ID: $id · ${user?.get("email") ?: ""}", color = BladeTextSecondary)
                             if (id != null) OutlinedButton(
                                 enabled = !busy,
-                                onClick = { perform { adminApi.toggleBarber(id) } },
+                                onClick = { perform(AdminWorkflowAction.ToggleBarber(id)) },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Cambiar estado") }
                         }
@@ -434,9 +397,9 @@ fun AdminWorkflowPanel(
                         enabled = !busy,
                         onClick = {
                             if (name.isBlank() || username.isBlank() || email.isBlank() || password.length < 8) {
-                                error = "Completa los datos; la contraseña requiere al menos 8 caracteres."
-                            } else perform {
-                                adminApi.createBarber(
+                                viewModel.showError("Completa los datos; la contraseña requiere al menos 8 caracteres.")
+                            } else perform(
+                                AdminWorkflowAction.CreateBarber(
                                     CreateBarberRequest(
                                         name = name.trim(),
                                         username = username.trim(),
@@ -445,7 +408,7 @@ fun AdminWorkflowPanel(
                                         password = password
                                     )
                                 )
-                            }
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Crear barbero") }
@@ -457,10 +420,10 @@ fun AdminWorkflowPanel(
                     Text("${row["barber"]?.let { (it as? Map<*, *>)?.get("name") } ?: "Barbero"} · ${row["date"] ?: ""}", color = BladeTextSecondary)
                     Text(row["reason"]?.toString().orEmpty(), color = BladeTextPrimary)
                     if (id != null && row["status"] == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { perform { adminApi.respondAvailabilityNotice(id, AvailabilityNoticeDecisionRequest("approved")) } }, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { perform(AdminWorkflowAction.RespondToNotice(id, AvailabilityNoticeDecisionRequest("approved"))) }, modifier = Modifier.weight(1f)) {
                             Text("Aprobar")
                         }
-                        OutlinedButton(onClick = { perform { adminApi.respondAvailabilityNotice(id, AvailabilityNoticeDecisionRequest("rejected")) } }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { perform(AdminWorkflowAction.RespondToNotice(id, AvailabilityNoticeDecisionRequest("rejected"))) }, modifier = Modifier.weight(1f)) {
                             Text("Rechazar")
                         }
                     }
@@ -506,20 +469,7 @@ fun AdminWorkflowPanel(
                                     onClick = {
                                         barberMenuExpanded = false
                                         barberId = id.toString()
-                                        savedSchedules = emptyList()
-                                        scope.launch {
-                                            try {
-                                                savedSchedules = adminApi.schedules(id)
-                                                    .get("schedules")
-                                                    .asRows()
-                                                error = null
-                                            } catch (exception: CancellationException) {
-                                                throw exception
-                                            } catch (exception: Exception) {
-                                                error = exception.message
-                                                    ?: "No se pudo consultar el horario."
-                                            }
-                                        }
+                                        viewModel.loadSchedules(id)
                                     }
                                 )
                             }
@@ -543,8 +493,8 @@ fun AdminWorkflowPanel(
                         onClick = {
                             val id = barberId.toIntOrNull()
                             if (id == null || weekday !in setOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) {
-                                error = "Selecciona un barbero y un día de la semana válidos."
-                            } else perform {
+                                viewModel.showError("Selecciona un barbero y un día de la semana válidos.")
+                            } else {
                                 val allSchedules = schedules.mapNotNull { row ->
                                     val day = scheduleDays.getOrNull((row["weekday"].asInt() ?: 0) - 1)
                                     day?.let {
@@ -558,8 +508,10 @@ fun AdminWorkflowPanel(
                                     startTime = openTime,
                                     endTime = closeTime
                                 )
-                                adminApi.updateSchedule(
-                                    ScheduleUpdateRequest(id, allSchedules)
+                                perform(
+                                    AdminWorkflowAction.UpdateSchedule(
+                                        ScheduleUpdateRequest(id, allSchedules)
+                                    )
                                 )
                             }
                         },
@@ -577,17 +529,17 @@ fun AdminWorkflowPanel(
                     Button(
                         enabled = !busy,
                         onClick = {
-                            perform {
-                                adminApi.updateBarbershop(
+                            perform(
+                                AdminWorkflowAction.UpdateBarbershop(
                                     BarbershopUpdateRequest(businessName.trim(), openTime, closeTime)
                                 )
-                            }
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Guardar datos y horario") }
                     OutlinedButton(
                         enabled = !busy,
-                        onClick = { perform { adminApi.toggleBarbershop() } },
+                        onClick = { perform(AdminWorkflowAction.ToggleBarbershop) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Abrir / cerrar barbería") }
                 }
@@ -602,7 +554,7 @@ fun AdminWorkflowPanel(
                             Text("${row["price"] ?: "—"} · ${row["duration_minutes"] ?: "—"} min", color = BladeTextSecondary)
                             if (id != null) OutlinedButton(
                                 enabled = !busy,
-                                onClick = { perform { adminApi.deleteService(id) } },
+                                onClick = { perform(AdminWorkflowAction.DeleteService(id)) },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Eliminar servicio") }
                         }
@@ -616,9 +568,10 @@ fun AdminWorkflowPanel(
                     Button(enabled = !busy, onClick = {
                         val amount = price.toDoubleOrNull()
                         val minutes = duration.toIntOrNull()
-                        if (name.isBlank() || amount == null || minutes == null || minutes < 1) error = "Completa nombre, precio y duración válidos."
-                        else perform {
-                            adminApi.createService(
+                        if (name.isBlank() || amount == null || minutes == null || minutes < 1) {
+                            viewModel.showError("Completa nombre, precio y duración válidos.")
+                        } else perform(
+                            AdminWorkflowAction.CreateService(
                                 ServiceCreateRequest(
                                     name = name.trim(),
                                     description = description.trim().ifEmpty { null },
@@ -626,7 +579,7 @@ fun AdminWorkflowPanel(
                                     durationMinutes = minutes
                                 )
                             )
-                        }
+                        )
                     }, modifier = Modifier.fillMaxWidth()) { Text("Guardar servicio") }
                 }
             }
@@ -650,14 +603,14 @@ fun AdminWorkflowPanel(
                             endMillis == null ||
                             endMillis <= startMillis ||
                             interval !in 5..120
-                        ) error = "Selecciona un inicio y fin válidos, y un intervalo entre 5 y 120 minutos."
-                        else perform {
-                            adminApi.updateQueueConfiguration(
+                        ) viewModel.showError("Selecciona un inicio y fin válidos, y un intervalo entre 5 y 120 minutos.")
+                        else perform(
+                            AdminWorkflowAction.UpdateQueue(
                                 QueueConfigurationRequest(queueStart, queueEnd, interval ?: 30)
                             )
-                        }
+                        )
                     }, modifier = Modifier.fillMaxWidth()) { Text("Activar / actualizar fila") }
-                    OutlinedButton(enabled = !busy, onClick = { perform { adminApi.deactivateQueue() } }, modifier = Modifier.fillMaxWidth()) { Text("Desactivar fila") }
+                    OutlinedButton(enabled = !busy, onClick = { perform(AdminWorkflowAction.DeactivateQueue) }, modifier = Modifier.fillMaxWidth()) { Text("Desactivar fila") }
                 }
             }
             "Promociones" -> {
@@ -679,7 +632,7 @@ fun AdminWorkflowPanel(
                                 startDate = row["start_date"]?.toString().orEmpty()
                                 endDate = row["expiration_date"]?.toString().orEmpty()
                             }, modifier = Modifier.weight(1f)) { Text("Editar") }
-                            OutlinedButton(onClick = { perform { adminApi.togglePromotion(id) } }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { perform(AdminWorkflowAction.TogglePromotion(id)) }, modifier = Modifier.weight(1f)) {
                                 Text("Activar / desactivar")
                             }
                         }
@@ -696,15 +649,8 @@ fun AdminWorkflowPanel(
                             promotionName.isBlank() || promotionDescription.isBlank() ||
                             parseDateMillis(startDate) == null || parseDateMillis(endDate) == null ||
                             endDate < startDate
-                        ) error = "Completa nombre y descripción, y revisa que las fechas sean válidas."
-                        else perform(onSuccess = {
-                            editingPromotionId = null
-                            promotionName = ""
-                            promotionDescription = ""
-                            promotionTerms = ""
-                            startDate = ""
-                            endDate = ""
-                        }) {
+                        ) viewModel.showError("Completa nombre y descripción, y revisa que las fechas sean válidas.")
+                        else {
                             val payload = PromotionRequest(
                                 name = promotionName.trim(),
                                 description = promotionDescription.trim(),
@@ -712,9 +658,17 @@ fun AdminWorkflowPanel(
                                 startDate = startDate,
                                 expirationDate = endDate
                             )
-                            val id = editingPromotionId
-                            if (id == null) adminApi.createPromotion(payload)
-                            else adminApi.updatePromotion(id, payload)
+                            perform(
+                                AdminWorkflowAction.SavePromotion(editingPromotionId, payload),
+                                onSuccess = {
+                                    editingPromotionId = null
+                                    promotionName = ""
+                                    promotionDescription = ""
+                                    promotionTerms = ""
+                                    startDate = ""
+                                    endDate = ""
+                                }
+                            )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (editingPromotionId == null) "Guardar promoción" else "Actualizar promoción")
@@ -729,12 +683,10 @@ fun AdminWorkflowPanel(
                     Button(
                         enabled = !busy,
                         onClick = {
-                            if (historyStartDate > historyEndDate) error = "La fecha inicial debe ser anterior a la fecha final."
-                            else perform {
-                                adminApi.barberHistory(
-                                    startDate = historyStartDate,
-                                    endDate = historyEndDate
-                                )
+                            if (historyStartDate > historyEndDate) {
+                                viewModel.showError("La fecha inicial debe ser anterior a la fecha final.")
+                            } else {
+                                viewModel.load(requestForSection())
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -759,25 +711,25 @@ fun AdminWorkflowPanel(
                     AdminField("Beneficio", benefitDescription) { benefitDescription = it }
                     Button(enabled = !busy, onClick = {
                         val threshold = visitsThreshold.toIntOrNull()
-                        if (threshold == null) error = "Indica un número de visitas válido."
-                        else perform {
-                            adminApi.updateLoyalty(
+                        if (threshold == null) viewModel.showError("Indica un número de visitas válido.")
+                        else perform(
+                            AdminWorkflowAction.UpdateLoyalty(
                                 LoyaltyConfigurationRequest(threshold, benefitDescription.trim())
                             )
-                        }
+                        )
                     }, modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración") }
                     AdminField("ID del cliente para canjear", clientId) { clientId = it }
                     OutlinedButton(enabled = !busy, onClick = {
                         val id = clientId.toIntOrNull()
-                        if (id == null) error = "Indica un ID de cliente válido."
-                        else perform { adminApi.redeemLoyalty(id) }
+                        if (id == null) viewModel.showError("Indica un ID de cliente válido.")
+                        else perform(AdminWorkflowAction.RedeemLoyalty(id))
                     }, modifier = Modifier.fillMaxWidth()) { Text("Canjear beneficio") }
                     AdminRows(loyalty?.get("loyalty_cards"))
                 }
             }
             "Notificaciones" -> {
                 val rows = (data as? Map<*, *>)?.get("notifications").asRows()
-                Button(enabled = !busy, onClick = { perform { sharedApi.markAllNotificationsRead() } }, modifier = Modifier.fillMaxWidth()) {
+                Button(enabled = !busy, onClick = { perform(AdminWorkflowAction.MarkAllNotificationsRead) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Marcar todas como leídas")
                 }
                 rows.forEach { row ->
@@ -785,7 +737,7 @@ fun AdminWorkflowPanel(
                     AdminCard(row["type"]?.toString() ?: "Notificación") {
                         Text(row["message"]?.toString().orEmpty(), color = BladeTextPrimary)
                         Text(if (row["read"] == true) "Leída" else "Sin leer", color = BladeTextSecondary)
-                        if (id != null && row["read"] != true) OutlinedButton(onClick = { perform { sharedApi.markNotificationRead(id) } }) { Text("Marcar leída") }
+                        if (id != null && row["read"] != true) OutlinedButton(onClick = { perform(AdminWorkflowAction.MarkNotificationRead(id)) }) { Text("Marcar leída") }
                     }
                 }
             }
@@ -798,8 +750,8 @@ fun AdminWorkflowPanel(
                         enabled = !busy,
                         onClick = {
                             if (commissionStartDate > commissionEndDate) {
-                                error = "La fecha inicial debe ser anterior a la fecha final."
-                            } else perform { adminApi.commissions(commissionStartDate, commissionEndDate) }
+                                viewModel.showError("La fecha inicial debe ser anterior a la fecha final.")
+                            } else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Consultar comisiones") }
@@ -830,7 +782,7 @@ fun AdminWorkflowPanel(
                         )
                         OutlinedButton(
                             enabled = !busy,
-                            onClick = { perform { adminApi.deleteCommissionConfiguration(config.id) } },
+                            onClick = { perform(AdminWorkflowAction.DeleteCommissionConfiguration(config.id)) },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Eliminar regla") }
                     }
@@ -846,9 +798,9 @@ fun AdminWorkflowPanel(
                             (effectiveUntil.isNotBlank() &&
                                 (parseDateMillis(effectiveUntil) == null || effectiveUntil < effectiveFrom)) ||
                             (serviceId.isNotBlank() && serviceId.toIntOrNull() == null)
-                        ) error = "Revisa el porcentaje, las fechas y el servicio seleccionado."
-                        else perform {
-                            adminApi.createCommissionConfiguration(
+                        ) viewModel.showError("Revisa el porcentaje, las fechas y el servicio seleccionado.")
+                        else perform(
+                            AdminWorkflowAction.CreateCommissionConfiguration(
                                 CommissionConfigurationRequest(
                                     percentage = percent,
                                     effectiveFrom = effectiveFrom,
@@ -856,7 +808,7 @@ fun AdminWorkflowPanel(
                                     serviceId = serviceId.toIntOrNull()
                                 )
                             )
-                        }
+                        )
                     }, modifier = Modifier.fillMaxWidth()) { Text("Guardar regla") }
                     AdminDatePickerField("Calcular desde", commissionStartDate) { commissionStartDate = it }
                     AdminDatePickerField("Calcular hasta", commissionEndDate) { commissionEndDate = it }
@@ -865,12 +817,12 @@ fun AdminWorkflowPanel(
                             parseDateMillis(commissionStartDate) == null ||
                             parseDateMillis(commissionEndDate) == null ||
                             commissionStartDate > commissionEndDate
-                        ) error = "Selecciona un rango de fechas válido."
-                        else perform {
-                            adminApi.calculateCommissions(
+                        ) viewModel.showError("Selecciona un rango de fechas válido.")
+                        else perform(
+                            AdminWorkflowAction.CalculateCommissions(
                                 CommissionCalculationRequest(commissionStartDate, commissionEndDate)
                             )
-                        }
+                        )
                     }, modifier = Modifier.fillMaxWidth()) { Text("Calcular comisiones") }
                 }
             }
@@ -886,8 +838,8 @@ fun AdminWorkflowPanel(
                                 parseDateMillis(reportStartDate) == null ||
                                 parseDateMillis(reportEndDate) == null ||
                                 reportStartDate > reportEndDate
-                            ) error = "Selecciona un rango de fechas válido."
-                            else perform { adminApi.reports(reportStartDate, reportEndDate) }
+                            ) viewModel.showError("Selecciona un rango de fechas válido.")
+                            else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Actualizar reporte") }
@@ -941,8 +893,8 @@ fun AdminWorkflowPanel(
                                 parseDateMillis(incomeStartDate) == null ||
                                 parseDateMillis(incomeEndDate) == null ||
                                 incomeStartDate > incomeEndDate
-                            ) error = "Selecciona un rango de fechas válido."
-                            else perform { adminApi.income(incomeStartDate, incomeEndDate) }
+                            ) viewModel.showError("Selecciona un rango de fechas válido.")
+                            else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Consultar ingresos") }
@@ -988,32 +940,23 @@ fun AdminWorkflowPanel(
                             if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = {
                                     inventoryItemId = id
-                                    movementItemId = null
-                                    movementRows = emptyList()
                                     itemName = item["name"]?.toString().orEmpty()
                                     itemUnit = item["unit"]?.toString().orEmpty()
                                     minimumQuantity = item["minimum_quantity"]?.toString().orEmpty()
                                     quantity = item["current_quantity"]?.toString().orEmpty()
                                     description = item["description"]?.toString().orEmpty()
+                                    viewModel.clearInventoryMovements()
                                 }, modifier = Modifier.weight(1f)) { Text("Editar") }
                                 OutlinedButton(
                                     enabled = !busy,
-                                    onClick = { perform { adminApi.deleteInventory(id) } },
+                                    onClick = { perform(AdminWorkflowAction.DeleteInventory(id)) },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Eliminar") }
                             }
-                            if (id != null) OutlinedButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        movementRows = adminApi.inventoryMovements(id)
-                                        movementItemId = id
-                                    } catch (exception: CancellationException) {
-                                        throw exception
-                                    } catch (exception: Exception) {
-                                        error = exception.message ?: "No se pudieron cargar los movimientos."
-                                    }
-                                }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Ver movimientos") }
+                            if (id != null) OutlinedButton(
+                                onClick = { viewModel.loadInventoryMovements(id) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Ver movimientos") }
                             if (movementItemId == id) {
                                 Text("Movimientos recientes", color = BladeTextPrimary, fontWeight = FontWeight.SemiBold)
                                 if (movementRows.isEmpty()) {
@@ -1041,18 +984,12 @@ fun AdminWorkflowPanel(
                     Button(enabled = !busy, onClick = {
                         val current = quantity.toDoubleOrNull()
                         val min = minimumQuantity.toDoubleOrNull()
-                        if (itemName.isBlank() || itemUnit.isBlank() || current == null || min == null) error = "Completa nombre, unidad y cantidades válidas."
-                        else perform(onSuccess = {
-                            inventoryItemId = null
-                            itemName = ""
-                            itemUnit = ""
-                            quantity = ""
-                            minimumQuantity = ""
-                            description = ""
-                        }) {
+                        if (itemName.isBlank() || itemUnit.isBlank() || current == null || min == null) {
+                            viewModel.showError("Completa nombre, unidad y cantidades válidas.")
+                        } else {
                             val id = inventoryItemId
-                            if (id == null) {
-                                adminApi.createInventory(
+                            val action = if (id == null) {
+                                AdminWorkflowAction.CreateInventory(
                                     InventoryCreateRequest(
                                         name = itemName.trim(),
                                         unit = itemUnit.trim(),
@@ -1062,7 +999,7 @@ fun AdminWorkflowPanel(
                                     )
                                 )
                             } else {
-                                adminApi.updateInventory(
+                                AdminWorkflowAction.UpdateInventory(
                                     id,
                                     InventoryUpdateRequest(
                                         name = itemName.trim(),
@@ -1072,6 +1009,17 @@ fun AdminWorkflowPanel(
                                     )
                                 )
                             }
+                            perform(
+                                action,
+                                onSuccess = {
+                                    inventoryItemId = null
+                                    itemName = ""
+                                    itemUnit = ""
+                                    quantity = ""
+                                    minimumQuantity = ""
+                                    description = ""
+                                }
+                            )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (inventoryItemId == null) "Agregar al inventario" else "Guardar cambios del artículo")
@@ -1084,45 +1032,42 @@ fun AdminWorkflowPanel(
                             OutlinedButton(enabled = !busy, onClick = {
                                 val amount = stockAmount.toDoubleOrNull()
                                 val id = inventoryItemId
-                                if (amount == null || amount <= 0 || id == null) error = "Indica una cantidad positiva."
-                                else perform {
-                                    adminApi.stockIn(
+                                if (amount == null || amount <= 0 || id == null) {
+                                    viewModel.showError("Indica una cantidad positiva.")
+                                } else perform(
+                                    AdminWorkflowAction.StockIn(
                                         id,
                                         InventoryQuantityRequest(amount, stockReason.trim().ifEmpty { null })
-                                    ).also {
-                                        movementRows = adminApi.inventoryMovements(id)
-                                        movementItemId = id
-                                    }
-                                }
+                                    ),
+                                    onSuccess = { viewModel.loadInventoryMovements(id) }
+                                )
                             }, modifier = Modifier.weight(1f)) { Text("Entrada") }
                             OutlinedButton(enabled = !busy, onClick = {
                                 val amount = stockAmount.toDoubleOrNull()
                                 val id = inventoryItemId
-                                if (amount == null || amount <= 0 || id == null) error = "Indica una cantidad positiva."
-                                else perform {
-                                    adminApi.stockOut(
+                                if (amount == null || amount <= 0 || id == null) {
+                                    viewModel.showError("Indica una cantidad positiva.")
+                                } else perform(
+                                    AdminWorkflowAction.StockOut(
                                         id,
                                         InventoryQuantityRequest(amount, stockReason.trim().ifEmpty { null })
-                                    ).also {
-                                        movementRows = adminApi.inventoryMovements(id)
-                                        movementItemId = id
-                                    }
-                                }
+                                    ),
+                                    onSuccess = { viewModel.loadInventoryMovements(id) }
+                                )
                             }, modifier = Modifier.weight(1f)) { Text("Salida") }
                         }
                         OutlinedButton(enabled = !busy, onClick = {
                             val amount = adjustedQuantity.toDoubleOrNull()
                             val id = inventoryItemId
-                            if (amount == null || amount < 0 || id == null) error = "Indica una cantidad válida."
-                            else perform {
-                                adminApi.adjustStock(
+                            if (amount == null || amount < 0 || id == null) {
+                                viewModel.showError("Indica una cantidad válida.")
+                            } else perform(
+                                AdminWorkflowAction.AdjustStock(
                                     id,
                                     InventoryAdjustmentRequest(amount, stockReason.trim().ifEmpty { null })
-                                ).also {
-                                    movementRows = adminApi.inventoryMovements(id)
-                                    movementItemId = id
-                                }
-                            }
+                                ),
+                                onSuccess = { viewModel.loadInventoryMovements(id) }
+                            )
                         }, modifier = Modifier.fillMaxWidth()) { Text("Ajustar inventario") }
                     }
                 }
@@ -1136,23 +1081,27 @@ fun AdminWorkflowPanel(
                         if (
                             expenseCategory.isBlank() || expenseDescription.isBlank() ||
                             amount == null || amount <= 0 || parseDateMillis(expenseDate) == null
-                        ) error = "Completa categoría, descripción, un monto positivo y una fecha."
-                        else perform(onSuccess = {
-                            expenseId = null
-                            expenseCategory = ""
-                            expenseDescription = ""
-                            expenseAmount = ""
-                            expenseDate = todayDate()
-                        }) {
+                        ) viewModel.showError("Completa categoría, descripción, un monto positivo y una fecha.")
+                        else {
                             val payload = ExpenseRequest(
                                 category = expenseCategory.trim(),
                                 description = expenseDescription.trim(),
                                 amount = amount,
                                 date = expenseDate
                             )
-                            val id = expenseId
-                            if (id == null) adminApi.createExpense(payload)
-                            else adminApi.updateExpense(id, payload)
+                            val action = expenseId?.let {
+                                AdminWorkflowAction.UpdateExpense(it, payload)
+                            } ?: AdminWorkflowAction.CreateExpense(payload)
+                            perform(
+                                action,
+                                onSuccess = {
+                                    expenseId = null
+                                    expenseCategory = ""
+                                    expenseDescription = ""
+                                    expenseAmount = ""
+                                    expenseDate = todayDate()
+                                }
+                            )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (expenseId == null) "Guardar egreso" else "Actualizar egreso")
@@ -1175,7 +1124,7 @@ fun AdminWorkflowPanel(
                                 }, modifier = Modifier.weight(1f)) { Text("Editar") }
                                 OutlinedButton(
                                     enabled = !busy,
-                                    onClick = { perform { adminApi.deleteExpense(id) } },
+                                    onClick = { perform(AdminWorkflowAction.DeleteExpense(id)) },
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Eliminar") }
                             }

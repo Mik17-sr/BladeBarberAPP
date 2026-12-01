@@ -1,6 +1,6 @@
 # BladeBarberAPP
 
-Aplicacion Android en Kotlin y Jetpack Compose, organizada por funcionalidades con Clean Architecture y MVVM.
+Aplicacion Android en Kotlin y Jetpack Compose, organizada por funcionalidades con MVVM en autenticacion y en los flujos de cliente, barbero y administracion.
 
 ## Estructura
 
@@ -8,14 +8,16 @@ Aplicacion Android en Kotlin y Jetpack Compose, organizada por funcionalidades c
 app/src/main/java/com/example/bladebarber/
 ├── core/                 # Red, errores, DI y tema
 ├── features/
-│   ├── auth/              # DTOs, Retrofit, repositorio, casos de uso y pantallas MVVM
-│   ├── client/            # Dashboard del cliente y consumo remoto
-│   ├── admin/             # Pantallas de administracion
-│   └── barber/            # Pantallas de barbero, divididas por secciones
+│   ├── auth/              # Repositorios, casos de uso y pantallas MVVM
+│   ├── client/            # Dashboard, flujos y ViewModels del cliente
+│   ├── admin/             # Flujos y ViewModel de administracion
+│   └── barber/            # Flujos, cola y ViewModel de barbero
 └── main/                  # Application y navegacion raiz
 ```
 
 Las pantallas de cliente, barbero y administración consumen la API FastAPI. Incluyen autenticación y perfil, citas y disponibilidad, fila, servicios, horarios, avisos, publicaciones, notificaciones, promociones, fidelidad, juegos con bonos aplicables a citas, reportes, inventario, egresos y comisiones. Las acciones disponibles dependen del rol autenticado y sus permisos en el servidor.
+
+Los flujos de los tres roles mantienen la carga de datos, las operaciones de red y sus estados observables en ViewModels (`StateFlow`). Las vistas Compose renderizan esos estados y envían acciones; los valores temporales de formularios permanecen en la vista. Los ViewModels se crean mediante `AppViewModelFactory`.
 
 ## API y autenticacion
 

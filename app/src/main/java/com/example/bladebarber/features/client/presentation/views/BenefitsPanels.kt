@@ -46,7 +46,6 @@ fun PromocionesPanel() {
         }
     }
 }
-
 @Composable
 fun PromoCardMock(title: String, desc: String, tag: String) {
     Card(
@@ -121,40 +120,6 @@ fun FidelidadPanel() {
         SectionCard(stringResource(R.string.benefit_history_upper)) {
             ListItemMock(stringResource(R.string.free_haircut_redeemed), stringResource(R.string.benefit_completed_visits, 10), "15/02/2024")
             ListItemMock(stringResource(R.string.beard_discount), stringResource(R.string.father_day_coupon), "19/06/2023")
-        }
-    }
-}
-
-@Composable
-fun NotificacionesPanel() {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column {
-            Text(stringResource(R.string.notifications).uppercase(), color = BladeTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.notification_alerts_subtitle), color = BladeTextSecondary, fontSize = 14.sp)
-        }
-        
-        TextButton(onClick = {}) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = VioletPrimary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.notifications_mark_read), color = VioletPrimary)
-        }
-        
-        SectionCard(stringResource(R.string.today_upper)) {
-            ListItemMock(
-                stringResource(R.string.appointment_confirmed),
-                stringResource(R.string.demo_appointment_confirmed, "4:00 PM", "Luis"),
-                stringResource(R.string.time_hours_ago, 2)
-            )
-            ListItemMock(
-                stringResource(R.string.new_promo),
-                stringResource(R.string.promotion_details),
-                stringResource(R.string.time_hours_ago, 5)
-            )
-        }
-        
-        SectionCard(stringResource(R.string.previous_upper)) {
-            ListItemMock(stringResource(R.string.earned_point), stringResource(R.string.free_haircut_progress), stringResource(R.string.time_one_week_ago))
-            ListItemMock(stringResource(R.string.welcome_to_app), stringResource(R.string.complete_profile_notice), stringResource(R.string.time_one_month_ago))
         }
     }
 }

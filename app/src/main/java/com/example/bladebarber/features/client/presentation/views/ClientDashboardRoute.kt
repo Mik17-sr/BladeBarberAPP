@@ -4,17 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientDashboardViewModel
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 
 @Composable
 fun ClientDashboardRoute(
     clientName: String,
     onLogout: () -> Unit,
     viewModel: ClientDashboardViewModel,
-    clientApi: ClientApi,
-    sharedApi: SharedApi
+    workflowViewModel: ClientWorkflowViewModel
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
@@ -24,7 +22,6 @@ fun ClientDashboardRoute(
         clientName = clientName,
         onLogout = onLogout,
         dashboardState = state,
-        clientApi = clientApi,
-        sharedApi = sharedApi
+        workflowViewModel = workflowViewModel
     )
 }

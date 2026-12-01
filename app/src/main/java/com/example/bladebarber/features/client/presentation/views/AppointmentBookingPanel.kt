@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,18 +27,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
 import com.example.bladebarber.features.client.data.models.AppointmentDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -50,13 +48,13 @@ import java.util.Locale
 fun AppointmentBookingPanel(
     dashboard: ClientDashboardDto?,
     rewards: List<GameRewardDto>,
-    api: ClientApi,
+    viewModel: ClientWorkflowViewModel,
     busy: Boolean,
     appointment: AppointmentDto? = null,
     onBook: (Map<String, Any?>) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val workflowState by viewModel.state.collectAsStateWithLifecycle()
     val currency = remember {
         NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CO")).apply {
             maximumFractionDigits = 0
@@ -73,9 +71,9 @@ fun AppointmentBookingPanel(
     }
     var selectedTime by remember(appointment?.id) { mutableStateOf<String?>(null) }
     var selectedRewardId by remember(appointment?.id) { mutableStateOf<Int?>(null) }
-    var availableSlots by remember(appointment?.id) { mutableStateOf<List<String>>(emptyList()) }
-    var loadingSlots by remember(appointment?.id) { mutableStateOf(false) }
-    var slotError by remember(appointment?.id) { mutableStateOf<String?>(null) }
+    val availableSlots = workflowState.availableSlots
+    val loadingSlots = workflowState.isLoadingSlots
+    val slotError = workflowState.slotError
 
     val selectedServices = dashboard?.services.orEmpty().filter {
         it.id in selectedServiceIds
@@ -128,8 +126,7 @@ fun AppointmentBookingPanel(
                                     selectedServiceIds + service.id
                                 }
                                 selectedTime = null
-                                availableSlots = emptyList()
-                                slotError = null
+                                viewModel.clearAvailableSlots()
                             }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -144,8 +141,7 @@ fun AppointmentBookingPanel(
                                     selectedServiceIds - service.id
                                 }
                                 selectedTime = null
-                                availableSlots = emptyList()
-                                slotError = null
+                                viewModel.clearAvailableSlots()
                             }
                         )
                         Column(Modifier.weight(1f)) {
@@ -171,8 +167,7 @@ fun AppointmentBookingPanel(
                         onClick = {
                             selectedBarberId = barber.id
                             selectedTime = null
-                            availableSlots = emptyList()
-                            slotError = null
+                            viewModel.clearAvailableSlots()
                         },
                         label = { Text(barber.user.name) }
                     )
@@ -200,8 +195,7 @@ fun AppointmentBookingPanel(
                         { _, year, month, day ->
                             selectedDate = "%04d-%02d-%02d".format(year, month + 1, day)
                             selectedTime = null
-                            availableSlots = emptyList()
-                            slotError = null
+                            viewModel.clearAvailableSlots()
                         },
                         calendar.get(Calendar.YEAR),
                         calendar.get(Calendar.MONTH),
@@ -221,28 +215,13 @@ fun AppointmentBookingPanel(
                 enabled = !busy && !loadingSlots && canFindSlots,
                 onClick = {
                     val barberId = selectedBarberId ?: return@Button
-                    loadingSlots = true
-                    slotError = null
                     selectedTime = null
-                    availableSlots = emptyList()
-                    scope.launch {
-                        try {
-                            availableSlots = api.availableSlots(
-                                date = selectedDate,
-                                barberId = barberId,
-                                appointmentId = appointment?.id,
-                                durationMinutes = duration
-                            ).filter { it["available"] == true }
-                                .mapNotNull { it["time"]?.toString() }
-                        } catch (exception: CancellationException) {
-                            throw exception
-                        } catch (exception: Exception) {
-                            slotError = exception.message
-                                ?: context.getString(R.string.booking_slots_failed)
-                        } finally {
-                            loadingSlots = false
-                        }
-                    }
+                    viewModel.loadAvailableSlots(
+                        date = selectedDate,
+                        barberId = barberId,
+                        appointmentId = appointment?.id,
+                        durationMinutes = duration
+                    )
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

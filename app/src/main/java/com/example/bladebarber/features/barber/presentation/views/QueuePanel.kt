@@ -15,90 +15,44 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
-import kotlinx.coroutines.CancellationException
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberQueueAction
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
-internal fun BarberQueueView(api: BarberApi? = null) {
-    var rows by remember { mutableStateOf<List<Map<*, *>>>(emptyList()) }
-    var barberId by remember { mutableStateOf<Int?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+internal fun BarberQueueView(viewModel: BarberWorkflowViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val loadError = stringResource(R.string.barber_queue_load_error)
     val actionError = stringResource(R.string.barber_queue_action_error)
 
-    suspend fun refresh(showProgress: Boolean = true, clearError: Boolean = true) {
-        val barberApi = api ?: return
-        if (showProgress) busy = true
-        try {
-            val response = barberApi.queue()
-            rows = (response["queue_entries"] as? List<*>)
-                ?.filterIsInstance<Map<*, *>>()
-                .orEmpty()
-            if (barberId == null) {
-                val profile = barberApi.profile()["user"] as? Map<*, *>
-                barberId = (profile?.get("user_id") as? Number)?.toInt()
-            }
-            if (clearError) error = null
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message?.takeIf(String::isNotBlank) ?: loadError
-        } finally {
-            if (showProgress) busy = false
-        }
-    }
-
-    fun performQueueAction(action: suspend () -> Any?) {
-        scope.launch {
-            if (busy) return@launch
-            busy = true
-            error = null
-            try {
-                action()
-                refresh(showProgress = false, clearError = false)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                error = exception.message?.takeIf(String::isNotBlank) ?: actionError
-            } finally {
-                busy = false
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
-        refresh()
+        viewModel.loadQueue(loadError).join()
         while (true) {
             delay(30_000)
-            refresh(showProgress = false, clearError = false)
+            viewModel.loadQueue(loadError, showProgress = false, clearError = false).join()
         }
     }
 
+    val rows = state.queueRows
+    val busy = state.isQueueLoading || state.isQueueBusy
     val nextTurnId = rows
         .filter { it["status"]?.toString() in setOf("waiting", "assigned") }
         .minByOrNull { (it["position"] as? Number)?.toInt() ?: Int.MAX_VALUE }
         ?.get("queue_entry_id") as? Number
     val barberHasActiveService = rows.any {
         it["status"]?.toString() == "in_service" &&
-            (it["barber_id"] as? Number)?.toInt() == barberId
+            (it["barber_id"] as? Number)?.toInt() == state.barberId
     }
 
     Column(
@@ -110,17 +64,8 @@ internal fun BarberQueueView(api: BarberApi? = null) {
             stringResource(R.string.queue_management_subtitle)
         )
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = BladeError) }
-        if (api == null) {
-            BarberCard {
-                Text(
-                    stringResource(R.string.queue_not_active),
-                    color = BladeTextSecondary,
-                    fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp)
-                )
-            }
-        } else if (rows.isEmpty() && !busy) {
+        state.queueError?.let { Text(it, color = BladeError) }
+        if (rows.isEmpty() && !busy) {
             Text(stringResource(R.string.barber_queue_empty), color = BladeTextSecondary)
         }
         rows.forEach { row ->
@@ -161,10 +106,9 @@ internal fun BarberQueueView(api: BarberApi? = null) {
                             enabled = !busy &&
                                 nextTurnId?.toInt() == id &&
                                 !barberHasActiveService &&
-                                (assignedBarberId == null || assignedBarberId == barberId),
+                                (assignedBarberId == null || assignedBarberId == state.barberId),
                             onClick = {
-                                val barberApi = api ?: return@Button
-                                performQueueAction { barberApi.startTurn(id) }
+                                viewModel.performQueueAction(BarberQueueAction.StartTurn(id), actionError)
                             }
                         ) {
                             Text(stringResource(R.string.barber_queue_start))
@@ -174,10 +118,7 @@ internal fun BarberQueueView(api: BarberApi? = null) {
                         Button(
                             enabled = !busy,
                             onClick = {
-                                val barberApi = api ?: return@Button
-                                performQueueAction {
-                                    barberApi.finishTurn(id, mapOf("payment_method" to "Cash"))
-                                }
+                                viewModel.performQueueAction(BarberQueueAction.FinishTurn(id), actionError)
                             }
                         ) {
                             Text(stringResource(R.string.barber_queue_finish))
@@ -187,8 +128,7 @@ internal fun BarberQueueView(api: BarberApi? = null) {
                         OutlinedButton(
                             enabled = !busy,
                             onClick = {
-                                val barberApi = api ?: return@OutlinedButton
-                                performQueueAction { barberApi.cancelTurn(id) }
+                                viewModel.performQueueAction(BarberQueueAction.CancelTurn(id), actionError)
                             }
                         ) {
                             Text(stringResource(R.string.barber_queue_cancel))
@@ -197,14 +137,12 @@ internal fun BarberQueueView(api: BarberApi? = null) {
                 }
             }
         }
-        if (api != null) {
-            OutlinedButton(
-                enabled = !busy,
-                onClick = { scope.launch { refresh() } },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.barber_queue_refresh))
-            }
+        OutlinedButton(
+            enabled = !busy,
+            onClick = { viewModel.loadQueue(loadError) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.barber_queue_refresh))
         }
     }
 }

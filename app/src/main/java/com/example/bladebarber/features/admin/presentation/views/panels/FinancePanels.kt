@@ -95,35 +95,6 @@ fun FidelidadConfigPanel() {
 }
 
 @Composable
-fun NotificacionesPanel() {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(stringResource(R.string.notifications), color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text(stringResource(R.string.notification_center), color = BladeTextSecondary, fontSize = 12.sp)
-            }
-            TextButton(onClick = {}) {
-                Text(stringResource(R.string.mark_all_read_short), color = BladeGold, fontSize = 12.sp)
-            }
-        }
-        val notifs = listOf(
-            Triple(stringResource(R.string.new_appointment_notice, "Carlos Méndez", "10:00 AM"), Icons.Default.CalendarToday, BladeGold),
-            Triple(stringResource(R.string.barber_notice_request, "Santiago Barber"), Icons.Default.Warning, BladeError),
-            Triple(stringResource(R.string.loyalty_threshold_notice, "Juan Pérez", 10), Icons.Default.CardGiftcard, BladeSuccess)
-        )
-        notifs.forEach { (msg, icon, iconColor) ->
-            Card(colors = CardDefaults.cardColors(containerColor = BladeCardBg), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(12.dp))) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(msg, color = BladeTextPrimary, fontSize = 13.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ComisionesPanel() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column {

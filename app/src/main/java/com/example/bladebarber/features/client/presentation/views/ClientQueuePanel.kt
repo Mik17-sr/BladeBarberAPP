@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,24 +27,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
-import com.example.bladebarber.features.client.data.models.ClientDashboardDto
 import com.example.bladebarber.features.client.data.models.ServiceDto
-import kotlinx.coroutines.CancellationException
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
-fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
+fun ClientQueuePanel(viewModel: ClientWorkflowViewModel, onNavigate: (String) -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val loadErrorMessage = stringResource(R.string.queue_panel_load_error)
     val joinErrorMessage = stringResource(R.string.queue_panel_join_error)
     val leaveErrorMessage = stringResource(R.string.queue_panel_leave_error)
@@ -54,39 +51,22 @@ fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
             maximumFractionDigits = 0
         }
     }
-    var dashboard by remember { mutableStateOf<ClientDashboardDto?>(null) }
-    var queueStatus by remember { mutableStateOf<Map<String, Any?>?>(null) }
     var selectedServices by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var loading by remember { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
     var showLeaveConfirmation by remember { mutableStateOf(false) }
 
-    suspend fun refresh(showProgress: Boolean = true, clearError: Boolean = true) {
-        if (showProgress) loading = true
-        try {
-            val freshDashboard = api.getDashboard()
-            val freshQueueStatus = api.myQueueEntry()
-            dashboard = freshDashboard
-            queueStatus = freshQueueStatus
-            if (clearError) error = null
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message?.takeIf(String::isNotBlank) ?: loadErrorMessage
-        } finally {
-            loading = false
-        }
-    }
-
     LaunchedEffect(Unit) {
-        refresh()
+        viewModel.loadQueue(loadErrorMessage).join()
         while (true) {
             delay(30_000)
-            refresh(showProgress = false)
+            viewModel.loadQueue(loadErrorMessage, showProgress = false, clearError = false).join()
         }
     }
 
+    val dashboard = state.queueDashboard
+    val queueStatus = state.queueStatus
+    val loading = state.isQueueLoading
+    val busy = state.isQueueBusy
+    val error = state.queueError
     val activeEntry = queueStatus?.get("entry") as? Map<*, *>
     val hasActiveEntry = queueStatus?.get("active") == true && activeEntry != null
     val queueIsOpen = queueStatus?.get("queue_active") == true
@@ -104,21 +84,8 @@ fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
                     enabled = !busy,
                     onClick = {
                         showLeaveConfirmation = false
-                        scope.launch {
-                            busy = true
-                            try {
-                                api.leaveQueue()
-                                selectedServices = emptySet()
-                                refresh(showProgress = false, clearError = false)
-                            } catch (exception: CancellationException) {
-                                throw exception
-                            } catch (exception: Exception) {
-                                error = exception.message
-                                    ?.takeIf(String::isNotBlank)
-                                    ?: leaveErrorMessage
-                            } finally {
-                                busy = false
-                            }
+                        viewModel.leaveQueue(leaveErrorMessage) {
+                            selectedServices = emptySet()
                         }
                     }
                 ) { Text(stringResource(R.string.queue_panel_leave)) }
@@ -247,22 +214,7 @@ fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
                 Button(
                     enabled = !busy && !loading && selectedServices.isNotEmpty(),
                     onClick = {
-                        scope.launch {
-                            busy = true
-                            error = null
-                            try {
-                                api.joinQueue(mapOf("services" to selectedServices.toList()))
-                                refresh(showProgress = false, clearError = false)
-                            } catch (exception: CancellationException) {
-                                throw exception
-                            } catch (exception: Exception) {
-                                error = exception.message
-                                    ?.takeIf(String::isNotBlank)
-                                    ?: joinErrorMessage
-                            } finally {
-                                busy = false
-                            }
-                        }
+                        viewModel.joinQueue(selectedServices.toList(), joinErrorMessage)
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -273,7 +225,7 @@ fun ClientQueuePanel(api: ClientApi, onNavigate: (String) -> Unit) {
 
         OutlinedButton(
             enabled = !busy,
-            onClick = { scope.launch { refresh() } },
+            onClick = { viewModel.loadQueue(loadErrorMessage) },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.queue_panel_refresh))

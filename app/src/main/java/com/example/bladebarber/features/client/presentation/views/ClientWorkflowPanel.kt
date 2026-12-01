@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,21 +33,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.R
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.client.data.models.AppointmentDto
-import com.example.bladebarber.features.client.data.models.ClientDashboardDto
-import com.example.bladebarber.features.client.data.models.GameRewardDto
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowAction
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -56,20 +52,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 fun ClientWorkflowPanel(
     panel: String,
     clientName: String,
-    api: ClientApi,
-    sharedApi: SharedApi,
+    viewModel: ClientWorkflowViewModel,
     onNavigate: (String) -> Unit,
     onPasswordChanged: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var data by remember(panel) { mutableStateOf<Any?>(null) }
-    var dashboard by remember(panel) { mutableStateOf<ClientDashboardDto?>(null) }
-    var loading by remember(panel) { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var gameRewards by remember { mutableStateOf<List<GameRewardDto>>(emptyList()) }
+    val data = uiState.data
+    val dashboard = uiState.dashboard
+    val loading = uiState.isLoading
+    val busy = uiState.isBusy
+    val error = uiState.errorMessage
+    val notice = uiState.notice
+    val gameRewards = uiState.gameRewards
     var gameHitTimes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selectedAppointmentId by remember { mutableStateOf<Int?>(null) }
     var reschedulingAppointmentId by remember { mutableStateOf<Int?>(null) }
@@ -88,80 +83,42 @@ fun ClientWorkflowPanel(
     var editingPostId by remember { mutableStateOf<Int?>(null) }
     var selectedPostImage by remember { mutableStateOf<Uri?>(null) }
 
-    val errLoad = stringResource(R.string.error_load_info)
-    val errComplete = stringResource(R.string.error_complete_operation)
-    val msgSaved = stringResource(R.string.save_changes)
-
     error?.let { message ->
         AlertDialog(
-            onDismissRequest = { error = null },
+            onDismissRequest = viewModel::dismissError,
             title = { Text("No se pudo completar") },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { error = null }) { Text("Entendido") }
+                TextButton(onClick = viewModel::dismissError) { Text("Entendido") }
             }
         )
     }
 
-    suspend fun reload() {
-        loading = true
-        error = null
-        try {
-            when (panel) {
-                "profile-view", "profile-edit" -> {
-                    data = api.getProfile()
-                    val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
-                    profileName = user?.get("name")?.toString().orEmpty()
-                    profileUsername = user?.get("username")?.toString().orEmpty()
-                    profileEmail = user?.get("email")?.toString().orEmpty()
-                    profilePhone = user?.get("phone")?.toString().orEmpty()
-                }
-                "fila" -> Unit
-                "agenda" -> {
-                    dashboard = api.getDashboard()
-                    gameRewards = api.availableGameRewards()
-                    data = dashboard
-                }
-                "juegos" -> gameRewards = api.availableGameRewards()
-                "promociones" -> data = api.activePromotions()
-                "fidelidad" -> data = api.myLoyalty()
-                "notificaciones" -> data = sharedApi.notifications()
-                "muro" -> data = sharedApi.posts()
-                else -> {
-                    dashboard = api.getDashboard()
-                    data = dashboard
-                }
-            }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: errLoad
-        } finally {
-            loading = false
-        }
+    fun perform(
+        action: ClientWorkflowAction,
+        reloadAfter: Boolean = true,
+        onSuccess: (Any?) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModel.perform(
+            action = action,
+            panel = panel,
+            reloadAfter = reloadAfter,
+            onSuccess = onSuccess,
+            onError = onError
+        )
     }
 
-    fun perform(logOutAfter: Boolean = false, action: suspend () -> Any?) {
-        scope.launch {
-            busy = true
-            error = null
-            notice = null
-            try {
-                val result = action()
-                val message = (result as? Map<*, *>)?.get("message")?.toString()
-                notice = message ?: msgSaved
-                if (logOutAfter) onPasswordChanged() else reload()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                error = exception.message ?: errComplete
-            } finally {
-                busy = false
-            }
+    LaunchedEffect(panel) { viewModel.load(panel) }
+    LaunchedEffect(panel, data) {
+        if (panel == "profile-view" || panel == "profile-edit") {
+            val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
+            profileName = user?.get("name")?.toString().orEmpty()
+            profileUsername = user?.get("username")?.toString().orEmpty()
+            profileEmail = user?.get("email")?.toString().orEmpty()
+            profilePhone = user?.get("phone")?.toString().orEmpty()
         }
     }
-
-    LaunchedEffect(panel) { reload() }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -174,12 +131,13 @@ fun ClientWorkflowPanel(
             "welcome" -> {
                 val summary = dashboard
                 Text("Hola, $clientName", color = BladeTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Servicios: ${summary?.services?.size ?: 0} · Citas: ${summary?.appointments?.size ?: 0} · Fila: ${if (summary?.queueActive == true) "activa" else "inactiva"}",
-                    color = BladeTextSecondary
-                )
                 summary?.appointments?.filter { it.status == "pending" || it.status == "confirmed" }
-                    ?.take(3)?.forEach { AppointmentCard(it, onCancel = { perform { api.cancelAppointment(it.id) } }) }
+                    ?.take(3)?.forEach {
+                        AppointmentCard(
+                            it,
+                            onCancel = { perform(ClientWorkflowAction.CancelAppointment(it.id)) }
+                        )
+                    }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onNavigate("agenda") }, modifier = Modifier.weight(1f)) { Text("Reservar cita") }
                     OutlinedButton(onClick = { onNavigate("mis-citas") }, modifier = Modifier.weight(1f)) { Text("Mis citas") }
@@ -203,8 +161,8 @@ fun ClientWorkflowPanel(
                 Button(
                     enabled = !busy,
                     onClick = {
-                        perform {
-                            api.updateProfile(
+                        perform(
+                            ClientWorkflowAction.UpdateProfile(
                                 mapOf(
                                     "name" to profileName,
                                     "username" to profileUsername,
@@ -212,7 +170,7 @@ fun ClientWorkflowPanel(
                                     "phone" to profilePhone
                                 )
                             )
-                        }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Guardar perfil") }
@@ -224,15 +182,17 @@ fun ClientWorkflowPanel(
                 Button(
                     enabled = !busy,
                     onClick = {
-                        perform(logOutAfter = true) {
-                            api.updatePassword(
+                        perform(
+                            ClientWorkflowAction.UpdatePassword(
                                 mapOf(
                                     "current_password" to currentPassword,
                                     "password" to newPassword,
                                     "password_confirmation" to passwordConfirmation
                                 )
-                            )
-                        }
+                            ),
+                            reloadAfter = false,
+                            onSuccess = { onPasswordChanged() }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Actualizar contraseña") }
@@ -240,32 +200,26 @@ fun ClientWorkflowPanel(
             "agenda" -> AppointmentBookingPanel(
                 dashboard = dashboard,
                 rewards = gameRewards,
-                api = api,
+                viewModel = viewModel,
                 busy = busy,
                 onBook = { body ->
-                    perform {
-                        api.createAppointment(body).also {
-                            onNavigate("mis-citas")
-                        }
-                    }
+                    perform(
+                        ClientWorkflowAction.CreateAppointment(body),
+                        onSuccess = { onNavigate("mis-citas") }
+                    )
                 }
             )
             "mis-citas" -> {
                 dashboard?.appointments.orEmpty().forEach { appointment ->
                     AppointmentCard(
                         appointment = appointment,
-                        onCancel = { perform { api.cancelAppointment(appointment.id) } },
+                        onCancel = {
+                            perform(ClientWorkflowAction.CancelAppointment(appointment.id))
+                        },
                         onReview = {
-                            scope.launch {
-                                try {
-                                    api.reviewForm(appointment.id)
-                                    selectedAppointmentId = appointment.id
-                                    reschedulingAppointmentId = null
-                                } catch (exception: CancellationException) {
-                                    throw exception
-                                } catch (exception: Exception) {
-                                    error = exception.message ?: "No se pudo abrir la reseña."
-                                }
+                            viewModel.loadReviewForm(appointment.id) {
+                                selectedAppointmentId = appointment.id
+                                reschedulingAppointmentId = null
                             }
                         },
                         onReschedule = {
@@ -279,20 +233,21 @@ fun ClientWorkflowPanel(
                         AppointmentBookingPanel(
                             dashboard = dashboard,
                             rewards = emptyList(),
-                            api = api,
+                            viewModel = viewModel,
                             busy = busy,
                             appointment = appointment,
                             onBook = { body ->
-                                perform {
-                                    api.rescheduleAppointment(
+                                perform(
+                                    ClientWorkflowAction.RescheduleAppointment(
                                         id,
                                         mapOf(
                                             "appointment_date" to body["appointment_date"].toString(),
                                             "appointment_time" to body["appointment_time"].toString(),
                                             "barber_id" to (body["barber_id"] as? Number)?.toInt()
                                         )
-                                    ).also { reschedulingAppointmentId = null }
-                                }
+                                    ),
+                                    onSuccess = { reschedulingAppointmentId = null }
+                                )
                             }
                         )
                     }
@@ -308,9 +263,9 @@ fun ClientWorkflowPanel(
                             val serviceScore = serviceRating.toIntOrNull()
                             val resultScore = resultRating.toIntOrNull()
                             if (appointmentScore !in 1..5 || serviceScore !in 1..5 || resultScore !in 1..5) {
-                                error = "Las calificaciones deben estar entre 1 y 5."
-                            } else perform {
-                                api.submitReview(
+                                viewModel.showError("Las calificaciones deben estar entre 1 y 5.")
+                            } else perform(
+                                ClientWorkflowAction.SubmitReview(
                                     id,
                                     mapOf(
                                         "appointment_rating" to appointmentScore,
@@ -319,28 +274,21 @@ fun ClientWorkflowPanel(
                                         "notes" to reviewNotes.ifBlank { null }
                                     )
                                 )
-                            }
+                            )
                         }, modifier = Modifier.fillMaxWidth()) { Text("Enviar reseña") }
                     }
                 }
             }
-            "fila" -> ClientQueuePanel(api = api, onNavigate = onNavigate)
+            "fila" -> ClientQueuePanel(viewModel = viewModel, onNavigate = onNavigate)
             "barberos" -> {
                 val barbers = dashboard?.barbers.orEmpty()
                 barbers.forEach { barber ->
                     SectionCard(barber.user.name) {
                         Text("Barbero #${barber.id}", color = BladeTextSecondary)
-                        Button(onClick = {
-                            scope.launch {
-                                try {
-                                    data = api.barberReviews(barber.id)
-                                } catch (exception: CancellationException) {
-                                    throw exception
-                                } catch (exception: Exception) {
-                                    error = exception.message ?: "No se pudieron cargar las reseñas."
-                                }
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Ver reseñas") }
+                        Button(
+                            onClick = { viewModel.loadBarberReviews(barber.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Ver reseñas") }
                     }
                 }
                 if (!loading && barbers.isEmpty()) {
@@ -370,7 +318,10 @@ fun ClientWorkflowPanel(
                                 selectedPostImage = null
                                 onNavigate("publicar")
                             }, modifier = Modifier.weight(1f)) { Text("Editar") }
-                            OutlinedButton(onClick = { perform { sharedApi.deletePost(id) } }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { perform(ClientWorkflowAction.DeletePost(id)) },
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("Eliminar")
                             }
                         }
@@ -383,20 +334,16 @@ fun ClientWorkflowPanel(
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
                     onClick = {
-                        perform {
-                            val body = postContent.toRequestBody("text/plain".toMediaType())
-                            val image = selectedPostImage?.let(context::createPostImagePart)
-                            val postId = editingPostId
-                            val result = if (postId == null) {
-                                sharedApi.createPost(body, image)
-                            } else {
-                                sharedApi.updatePost(postId, body, image)
+                        val body = postContent.toRequestBody("text/plain".toMediaType())
+                        val image = selectedPostImage?.let(context::createPostImagePart)
+                        perform(
+                            ClientWorkflowAction.SavePost(editingPostId, body, image),
+                            onSuccess = {
+                                postContent = ""
+                                editingPostId = null
+                                selectedPostImage = null
                             }
-                            postContent = ""
-                            editingPostId = null
-                            selectedPostImage = null
-                            result
-                        }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
@@ -404,15 +351,15 @@ fun ClientWorkflowPanel(
             "promociones" -> DataList(data)
             "juegos" -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 BarberSliceGamePanel(
-                    api = api,
+                    viewModel = viewModel,
                     hitTimes = gameHitTimes,
                     onHitTimesChanged = { gameHitTimes = it },
                     showRewards = false,
-                    onRewardsChanged = { gameRewards = it }
+                    onRewardsChanged = viewModel::updateGameRewards
                 )
                 BarberSlotGamePanel(
-                    api = api,
-                    onRewardsChanged = { gameRewards = it }
+                    viewModel = viewModel,
+                    onRewardsChanged = viewModel::updateGameRewards
                 )
                 SectionCard(stringResource(R.string.game_rewards_title)) {
                     if (gameRewards.isEmpty()) {
@@ -435,12 +382,12 @@ fun ClientWorkflowPanel(
                 val notifications = (data as? Map<*, *>)?.get("notifications")
                 Button(
                     enabled = !busy,
-                    onClick = { perform { sharedApi.markAllNotificationsRead() } },
+                    onClick = { perform(ClientWorkflowAction.MarkAllNotificationsRead) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Marcar todas como leídas") }
                 DataList(notifications, onItemClick = { row ->
                     val id = (row["id"] as? Number)?.toInt()
-                    if (id != null) perform { sharedApi.markNotificationRead(id) }
+                    if (id != null) perform(ClientWorkflowAction.MarkNotificationRead(id))
                 })
             }
             else -> Text("Sección no disponible.", color = BladeTextSecondary)

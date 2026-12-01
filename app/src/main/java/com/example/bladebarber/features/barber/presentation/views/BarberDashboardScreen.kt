@@ -24,8 +24,7 @@ import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
 import kotlinx.coroutines.launch
-import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 
 private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
     Today(R.string.barber_nav_home, Icons.Default.Dashboard),
@@ -48,8 +47,7 @@ private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
 @Composable
 fun BarberDashboardScreen(
     barberName: String = "Barbero",
-    barberApi: BarberApi,
-    sharedApi: SharedApi,
+    viewModel: BarberWorkflowViewModel,
     onLogout: () -> Unit
 ) {
     var section by remember { mutableStateOf(BarberSection.Today) }
@@ -155,7 +153,7 @@ fun BarberDashboardScreen(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (section) {
-                    BarberSection.Queue -> BarberQueueView(barberApi)
+                    BarberSection.Queue -> BarberQueueView(viewModel)
                     BarberSection.Today,
                     BarberSection.Appointments,
                     BarberSection.Team,
@@ -171,9 +169,7 @@ fun BarberDashboardScreen(
                     BarberSection.Password -> BarberWorkflowPanel(
                         section = section.name,
                         barberName = barberName,
-                        api = barberApi,
-                        sharedApi = sharedApi,
-                        onPasswordChanged = onLogout
+                        viewModel = viewModel
                     )
                 }
             }

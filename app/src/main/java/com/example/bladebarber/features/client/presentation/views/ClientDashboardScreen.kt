@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,11 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.features.client.presentation.state.ClientDashboardUiState
-import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
-import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class NavItem(val id: String, val titleResId: Int, val icon: ImageVector, val badge: String? = null)
@@ -42,44 +41,17 @@ fun ClientDashboardScreen(
     clientName: String,
     onLogout: () -> Unit,
     dashboardState: ClientDashboardUiState = ClientDashboardUiState(),
-    clientApi: ClientApi,
-    sharedApi: SharedApi
+    workflowViewModel: ClientWorkflowViewModel
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var currentPanel by remember { mutableStateOf("welcome") }
-    var queuePosition by remember { mutableStateOf<Int?>(null) }
-    var unreadNotifications by remember { mutableStateOf<Int?>(null) }
-    var badgeError by remember { mutableStateOf<String?>(null) }
+    val workflowState by workflowViewModel.state.collectAsStateWithLifecycle()
+    val queuePosition = workflowState.queuePosition
+    val unreadNotifications = workflowState.unreadNotifications
+    val badgeError = workflowState.badgeError
     var dismissedDashboardError by remember { mutableStateOf<String?>(null) }
 
-    val errQueue = stringResource(R.string.error_queue_status)
-    val errNotif = stringResource(R.string.error_notifications_count)
-
-    LaunchedEffect(clientApi, sharedApi, currentPanel) {
-        badgeError = null
-        try {
-            val queue = clientApi.myQueueEntry()
-            val entry = queue["entry"] as? Map<*, *>
-            queuePosition = if (queue["active"] == true) {
-                (entry?.get("position") as? Number)?.toInt()
-            } else {
-                null
-            }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            badgeError = exception.message ?: errQueue
-        }
-
-        try {
-            unreadNotifications = (sharedApi.notifications()["unread_count"] as? Number)?.toInt()
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            badgeError = exception.message ?: errNotif
-        }
-    }
     LaunchedEffect(dashboardState.errorMessage) {
         dismissedDashboardError = null
     }
@@ -257,14 +229,14 @@ fun ClientDashboardScreen(
                 visibleError?.let { message ->
                     AlertDialog(
                         onDismissRequest = {
-                            badgeError = null
+                            workflowViewModel.dismissBadgeError()
                             dismissedDashboardError = dashboardState.errorMessage
                         },
                         title = { Text("No se pudo cargar la información") },
                         text = { Text(message) },
                         confirmButton = {
                             TextButton(onClick = {
-                                badgeError = null
+                                workflowViewModel.dismissBadgeError()
                                 dismissedDashboardError = dashboardState.errorMessage
                             }) { Text("Entendido") }
                         }
@@ -286,8 +258,7 @@ fun ClientDashboardScreen(
                     ClientWorkflowPanel(
                         panel = currentPanel,
                         clientName = clientName,
-                        api = clientApi,
-                        sharedApi = sharedApi,
+                        viewModel = workflowViewModel,
                         onNavigate = { currentPanel = it },
                         onPasswordChanged = onLogout
                     )

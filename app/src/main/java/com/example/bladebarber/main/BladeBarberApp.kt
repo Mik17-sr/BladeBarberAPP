@@ -41,6 +41,7 @@ import com.example.bladebarber.core.di.AppViewModelFactory
 import com.example.bladebarber.core.error.AppException
 import com.example.bladebarber.core.theme.BladeBarberTheme
 import com.example.bladebarber.features.admin.presentation.views.AdminDashboardScreen
+import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowViewModel
 import com.example.bladebarber.features.auth.domain.entities.AuthSession
 import com.example.bladebarber.features.auth.domain.entities.UserRole
 import com.example.bladebarber.features.auth.presentation.viewmodels.ForgotPasswordViewModel
@@ -50,7 +51,9 @@ import com.example.bladebarber.features.auth.presentation.views.ForgotPasswordRo
 import com.example.bladebarber.features.auth.presentation.views.LoginRoute
 import com.example.bladebarber.features.auth.presentation.views.RegisterRoute
 import com.example.bladebarber.features.barber.presentation.views.BarberDashboardScreen
+import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientDashboardViewModel
+import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import com.example.bladebarber.features.client.presentation.views.ClientDashboardRoute
 import kotlinx.coroutines.launch
 
@@ -143,9 +146,9 @@ fun BladeBarberApp(container: AppContainer) {
                     route = "admin_dashboard/{name}",
                     arguments = listOf(navArgument("name") { type = NavType.StringType })
                 ) {
+                    val viewModel: AdminWorkflowViewModel = viewModel(factory = factory)
                     AdminDashboardScreen(
-                        adminApi = container.adminApi,
-                        sharedApi = container.sharedApi,
+                        viewModel = viewModel,
                         onLogout = {
                             logoutAndReturn(
                                 container,
@@ -160,10 +163,10 @@ fun BladeBarberApp(container: AppContainer) {
                     route = "barber_dashboard/{name}",
                     arguments = listOf(navArgument("name") { type = NavType.StringType })
                 ) { entry ->
+                    val viewModel: BarberWorkflowViewModel = viewModel(factory = factory)
                     BarberDashboardScreen(
                         barberName = entry.arguments?.getString("name").orEmpty().ifBlank { "Barbero" },
-                        barberApi = container.barberApi,
-                        sharedApi = container.sharedApi,
+                        viewModel = viewModel,
                         onLogout = {
                             logoutAndReturn(
                                 container,
@@ -179,6 +182,7 @@ fun BladeBarberApp(container: AppContainer) {
                     arguments = listOf(navArgument("name") { type = NavType.StringType })
                 ) { entry ->
                     val viewModel: ClientDashboardViewModel = viewModel(factory = factory)
+                    val workflowViewModel: ClientWorkflowViewModel = viewModel(factory = factory)
                     ClientDashboardRoute(
                         clientName = entry.arguments?.getString("name").orEmpty().ifBlank { "Usuario" },
                         onLogout = {
@@ -190,8 +194,7 @@ fun BladeBarberApp(container: AppContainer) {
                             )
                         },
                         viewModel = viewModel,
-                        clientApi = container.clientApi,
-                        sharedApi = container.sharedApi
+                        workflowViewModel = workflowViewModel
                     )
                 }
             }
