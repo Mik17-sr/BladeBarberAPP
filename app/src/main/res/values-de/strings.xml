@@ -541,4 +541,8 @@
     <string name="community_demo_week">Ein Klassiker, der immer überzeugt. Mit viel Energie in die neue Woche im Friseursalon.</string>
     <string name="time_days_ago">vor %1$d Tagen</string>
     <string name="booking_date_confirmation">%1$s, %2$d. %3$s %4$s</string>
+    <string name="error_load_info">Informationen konnten nicht geladen werden.</string>
+    <string name="error_queue_status">Warteschlangenstatus konnte nicht aktualisiert werden.</string>
+    <string name="error_notifications_count">Benachrichtigungsanzahl konnte nicht aktualisiert werden.</string>
+    <string name="error_complete_operation">Vorgang konnte nicht abgeschlossen werden.</string>
 </resources>

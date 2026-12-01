@@ -541,4 +541,8 @@
     <string name="community_demo_week">Un classico che non delude mai. Iniziamo la settimana con entusiasmo in barberia.</string>
     <string name="time_days_ago">%1$d giorni fa</string>
     <string name="booking_date_confirmation">%1$s %2$d %3$s, %4$s</string>
+    <string name="error_load_info">Impossibile caricare le informazioni.</string>
+    <string name="error_queue_status">Impossibile aggiornare lo stato della coda.</string>
+    <string name="error_notifications_count">Impossibile aggiornare il conteggio delle notifiche.</string>
+    <string name="error_complete_operation">Impossibile completare l\'operazione.</string>
 </resources>

@@ -9,7 +9,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     app_env: str = "development"
-    database_url: str = "sqlite:///./bladebarber.db"
+    database_url: str
     direct_url: str | None = None
     jwt_secret_key: str = "development-only-change-this-secret-before-production"
     access_token_minutes: int = 60

@@ -541,4 +541,8 @@
     <string name="community_demo_week">A classic that never fails. Starting the week with great energy at the barbershop.</string>
     <string name="time_days_ago">%1$d days ago</string>
     <string name="booking_date_confirmation">%1$s, %3$s %2$d, %4$s</string>
+    <string name="error_load_info">Could not load information.</string>
+    <string name="error_queue_status">Could not update queue status.</string>
+    <string name="error_notifications_count">Could not update notification count.</string>
+    <string name="error_complete_operation">Could not complete the operation.</string>
 </resources>

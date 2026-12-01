@@ -2,7 +2,7 @@
 
 FastAPI JSON API for the operations exposed by the Laravel application's `routes/web.php`. Routes, request fields, response fields, messages, and the physical database schema use English names. Spanish aliases are not accepted. The Laravel application is not modified.
 
-The API uses Supabase PostgreSQL via `DATABASE_URL`; schema changes are managed with Alembic. SQLite remains available for local-only development by setting a SQLite `DATABASE_URL`.
+The API uses Supabase PostgreSQL via `DATABASE_URL`; schema changes are managed with Alembic. Set `DATABASE_URL` explicitly before starting the API. SQLite remains available for local-only development by setting `DATABASE_URL=sqlite:///./bladebarber.db`; there is no implicit SQLite fallback, to avoid silently writing to an empty local database when the Supabase configuration is missing.
 
 ```text
 # Supabase Session Pooler for an IPv4-only persistent backend.
@@ -27,7 +27,7 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset.
+Before upgrading the schema, replace both Supabase URL placeholders in `backend/.env` with the project's exact Session Pooler URI. The server reads this file from the backend directory regardless of the shell's working directory. To use SQLite locally instead, set `DATABASE_URL=sqlite:///./bladebarber.db` and remove or leave `DIRECT_URL` unset. If `DATABASE_URL` is missing, application startup fails with a configuration error rather than falling back to SQLite.
 
 Interactive API documentation: `http://127.0.0.1:8000/docs`. Health check: `GET /health`.
 

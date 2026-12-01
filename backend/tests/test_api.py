@@ -4,9 +4,10 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url, utc_now
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.security import hash_password, hash_token
 from app.infrastructure.models import (
     Administrator,
@@ -37,6 +38,12 @@ def test_postgres_urls_use_psycopg_driver():
     assert normalize_database_url(url.replace("postgresql://", "postgres://", 1)).startswith(
         "postgresql+psycopg://"
     )
+
+
+def test_database_url_must_be_configured(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError, match="database_url"):
+        Settings(_env_file=None)
 
 
 def test_supabase_transaction_pooler_url_uses_ssl_and_disables_pgbouncer_option():

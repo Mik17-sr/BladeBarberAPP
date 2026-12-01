@@ -541,4 +541,8 @@
     <string name="community_demo_week">Un clásico que nunca falla. Arrancando la semana con toda la actitud en la barbería.</string>
     <string name="time_days_ago">Hace %1$d días</string>
     <string name="booking_date_confirmation">%1$s %2$d %3$s, %4$s</string>
+    <string name="error_load_info">No se pudo cargar la información.</string>
+    <string name="error_queue_status">No se pudo actualizar el estado de la fila.</string>
+    <string name="error_notifications_count">No se pudo actualizar el contador de notificaciones.</string>
+    <string name="error_complete_operation">No se pudo completar la operación.</string>
 </resources>

@@ -86,6 +86,10 @@ fun ClientWorkflowPanel(
     var resultRating by remember { mutableStateOf("5") }
     var editingPostId by remember { mutableStateOf<Int?>(null) }
 
+    val errLoad = stringResource(R.string.error_load_info)
+    val errComplete = stringResource(R.string.error_complete_operation)
+    val msgSaved = stringResource(R.string.save_changes)
+
     suspend fun reload() {
         loading = true
         error = null
@@ -116,7 +120,7 @@ fun ClientWorkflowPanel(
                 }
             }
         } catch (exception: Exception) {
-            error = exception.message ?: "No se pudo cargar la información."
+            error = exception.message ?: errLoad
         } finally {
             loading = false
         }
@@ -130,10 +134,10 @@ fun ClientWorkflowPanel(
             try {
                 val result = action()
                 val message = (result as? Map<*, *>)?.get("message")?.toString()
-                notice = message ?: "Cambios guardados."
+                notice = message ?: msgSaved
                 if (logOutAfter) onPasswordChanged() else reload()
             } catch (exception: Exception) {
-                error = exception.message ?: "No se pudo completar la operación."
+                error = exception.message ?: errComplete
             } finally {
                 busy = false
             }

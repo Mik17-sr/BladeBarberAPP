@@ -51,6 +51,9 @@ fun ClientDashboardScreen(
     var unreadNotifications by remember { mutableStateOf<Int?>(null) }
     var badgeError by remember { mutableStateOf<String?>(null) }
 
+    val errQueue = stringResource(R.string.error_queue_status)
+    val errNotif = stringResource(R.string.error_notifications_count)
+
     LaunchedEffect(clientApi, sharedApi, currentPanel) {
         badgeError = null
         try {
@@ -62,13 +65,13 @@ fun ClientDashboardScreen(
                 null
             }
         } catch (exception: Exception) {
-            badgeError = exception.message ?: "No se pudo actualizar el estado de la fila."
+            badgeError = exception.message ?: errQueue
         }
 
         try {
             unreadNotifications = (sharedApi.notifications()["unread_count"] as? Number)?.toInt()
         } catch (exception: Exception) {
-            badgeError = exception.message ?: "No se pudo actualizar el contador de notificaciones."
+            badgeError = exception.message ?: errNotif
         }
     }
 
