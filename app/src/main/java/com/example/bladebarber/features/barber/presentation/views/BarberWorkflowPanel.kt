@@ -35,6 +35,7 @@ import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowAction
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
+import com.example.bladebarber.features.shared.presentation.views.formatCopAmount
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import com.example.bladebarber.R
 
@@ -110,11 +111,13 @@ fun BarberWorkflowPanel(
         when (section) {
             "Today", "Appointments" -> {
                 val dashboard = data as? Map<*, *>
+                val appointmentsTodayCount =
+                    dashboard?.get("appointments_today_count").asInt() ?: 0
                 Text(
                     stringResource(
                         R.string.workflow_barber_greeting,
                         barberName,
-                        dashboard?.get("appointments_today_count") ?: 0
+                        appointmentsTodayCount
                     ),
                     color = BladeTextPrimary,
                     fontSize = 20.sp,
@@ -204,7 +207,10 @@ fun BarberWorkflowPanel(
                         Text(barber["name"]?.toString().orEmpty(), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
                         Text(barber["specialty"]?.toString() ?: stringResource(R.string.workflow_no_specialty), color = BladeTextSecondary)
                         Text(
-                            stringResource(R.string.workflow_completed_count, barber["completed_appointments"] ?: 0),
+                            stringResource(
+                                R.string.workflow_completed_count,
+                                barber["completed_appointments"].asInt() ?: 0
+                            ),
                             color = BladeTextSecondary
                         )
                     }
@@ -253,11 +259,14 @@ fun BarberWorkflowPanel(
                 services.forEach { service ->
                     BarberCard {
                         Text(service["name"]?.toString().orEmpty(), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
+                        val price = (service["price"] as? Number)?.toDouble()?.let {
+                            formatCopAmount(it, context.resources.configuration.locales[0])
+                        } ?: "—"
                         Text(
                             stringResource(
                                 R.string.workflow_service_price_duration,
-                                service["price"] ?: "—",
-                                service["duration_minutes"] ?: "—"
+                                price,
+                                service["duration_minutes"].asInt() ?: "—"
                             ),
                             color = BladeTextSecondary
                         )

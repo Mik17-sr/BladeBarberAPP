@@ -17,13 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.bladebarber.R
 import com.example.bladebarber.core.locale.AppLanguage
-import java.util.Locale
 
 @Composable
 fun LanguageSelector() {
     val context = LocalContext.current
     val selectedLanguageTag = AppLanguage.currentLanguageTag(context)
-        ?: Locale.getDefault().language
     var expanded by remember { mutableStateOf(false) }
 
     IconButton(onClick = { expanded = true }) {

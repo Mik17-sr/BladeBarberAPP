@@ -77,11 +77,11 @@ import com.example.bladebarber.features.shared.data.datasources.remote.createPos
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
 import com.example.bladebarber.features.shared.presentation.views.localizedDataFieldLabel
+import com.example.bladebarber.features.shared.presentation.views.formatCopAmount
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import com.example.bladebarber.R
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.text.NumberFormat
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -258,7 +258,13 @@ fun AdminWorkflowPanel(
                 Text(stringResource(R.string.admin_workflow_barbers_count, dashboard?.get("barbers").asRows().size), color = BladeTextPrimary)
                 Text(stringResource(R.string.admin_workflow_services_count, dashboard?.get("services").asRows().size), color = BladeTextPrimary)
                 Text(stringResource(R.string.admin_workflow_appointments_count, dashboard?.get("appointments_by_week").asRows().size), color = BladeTextPrimary)
-                Text(stringResource(R.string.admin_workflow_notices_count, dashboard?.get("pending_notices") ?: 0), color = BladeTextPrimary)
+                Text(
+                    stringResource(
+                        R.string.admin_workflow_notices_count,
+                        dashboard?.get("pending_notices").asInt() ?: 0
+                    ),
+                    color = BladeTextPrimary
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onNavigate(AdminSection.BarbersList) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.admin_category_barbers))
@@ -572,12 +578,13 @@ fun AdminWorkflowPanel(
                     Text(stringResource(R.string.admin_category_services), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     services.forEach { row ->
                         val id = row["service_id"].asInt()
+                        val price = row["price"].asDouble()?.let { formatMoney(it) } ?: "—"
                         AdminCard(row["name"]?.toString() ?: stringResource(R.string.workflow_service_fallback)) {
                             Text(
                                 stringResource(
                                     R.string.workflow_service_price_duration,
-                                    row["price"] ?: "—",
-                                    row["duration_minutes"] ?: "—"
+                                    price,
+                                    row["duration_minutes"].asInt() ?: "—"
                                 ),
                                 color = BladeTextSecondary
                             )
@@ -1496,11 +1503,7 @@ private fun formatDateTime(value: String?): String {
 
 @Composable
 private fun formatMoney(value: Double): String =
-    NumberFormat.getCurrencyInstance(LocalContext.current.resources.configuration.locales[0]).apply {
-        currency = java.util.Currency.getInstance("COP")
-        minimumFractionDigits = 0
-        maximumFractionDigits = 0
-    }.format(value)
+    formatCopAmount(value, LocalContext.current.resources.configuration.locales[0])
 
 @Composable
 private fun appointmentStatusLabel(status: String?): String = stringResource(

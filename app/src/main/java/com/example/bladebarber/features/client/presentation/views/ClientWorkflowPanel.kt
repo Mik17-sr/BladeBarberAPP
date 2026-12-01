@@ -395,8 +395,8 @@ fun ClientWorkflowPanel(
                     Text(
                         stringResource(
                             R.string.workflow_loyalty_visits,
-                            loyalty?.get("visits") ?: 0,
-                            loyalty?.get("threshold") ?: 0
+                            loyalty?.get("visits").asInt() ?: 0,
+                            loyalty?.get("threshold").asInt() ?: 0
                         ),
                         color = BladeTextPrimary
                     )
@@ -408,7 +408,10 @@ fun ClientWorkflowPanel(
                         color = BladeTextSecondary
                     )
                     Text(
-                        stringResource(R.string.workflow_loyalty_progress, loyalty?.get("percentage") ?: 0),
+                        stringResource(
+                            R.string.workflow_loyalty_progress,
+                            loyalty?.get("percentage").asInt() ?: 0
+                        ),
                         color = BladeTextPrimary
                     )
                     Text(
@@ -548,3 +551,5 @@ private fun appointmentStatusLabel(status: String): String = stringResource(
         else -> R.string.workflow_unknown_status
     }
 )
+
+private fun Any?.asInt(): Int? = (this as? Number)?.toInt()

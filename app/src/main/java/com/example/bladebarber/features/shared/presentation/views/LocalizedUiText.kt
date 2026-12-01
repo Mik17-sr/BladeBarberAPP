@@ -3,6 +3,9 @@ package com.example.bladebarber.features.shared.presentation.views
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.example.bladebarber.R
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
 
 @Composable
 fun localizedDataFieldLabel(fieldName: String): String {
@@ -38,6 +41,13 @@ fun localizedDataFieldLabel(fieldName: String): String {
     return if (resourceId != null) stringResource(resourceId)
     else fieldName.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
+
+fun formatCopAmount(value: Double, locale: Locale): String =
+    NumberFormat.getCurrencyInstance(locale).apply {
+        currency = Currency.getInstance("COP")
+        minimumFractionDigits = 0
+        maximumFractionDigits = 0
+    }.format(value)
 
 @Composable
 fun localizedWorkflowMessage(message: String): String {
