@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -75,6 +76,9 @@ import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkf
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import com.example.bladebarber.features.shared.presentation.views.localizedDataFieldLabel
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
+import com.example.bladebarber.R
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.NumberFormat
@@ -93,7 +97,7 @@ fun AdminWorkflowPanel(
     onPasswordChanged: () -> Unit
 ) {
     if (viewModel == null) {
-        Text("La vista previa no tiene conexión con el servidor.", color = BladeTextSecondary)
+        Text(stringResource(R.string.admin_preview_no_connection), color = BladeTextSecondary)
         return
     }
 
@@ -168,10 +172,12 @@ fun AdminWorkflowPanel(
     error?.let { errorMessage ->
         AlertDialog(
             onDismissRequest = viewModel::dismissError,
-            title = { Text("No se pudo completar") },
-            text = { Text(errorMessage) },
+            title = { Text(stringResource(R.string.workflow_error_title)) },
+            text = { Text(localizedWorkflowMessage(errorMessage)) },
             confirmButton = {
-                TextButton(onClick = viewModel::dismissError) { Text("Entendido") }
+                TextButton(onClick = viewModel::dismissError) {
+                    Text(stringResource(R.string.workflow_acknowledge))
+                }
             }
         )
     }
@@ -243,36 +249,42 @@ fun AdminWorkflowPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        message?.let { Text(it, color = BladeSuccess, fontSize = 13.sp) }
+        message?.let { Text(localizedWorkflowMessage(it), color = BladeSuccess, fontSize = 13.sp) }
 
         when (section) {
             "Welcome" -> {
                 val dashboard = data as? Map<*, *>
-                Text("Panel de administración", color = BladeTextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Barberos: ${dashboard?.get("barbers").asRows().size}", color = BladeTextPrimary)
-                Text("Servicios: ${dashboard?.get("services").asRows().size}", color = BladeTextPrimary)
-                Text("Citas de la semana: ${dashboard?.get("appointments_by_week").asRows().size}", color = BladeTextPrimary)
-                Text("Avisos pendientes: ${dashboard?.get("pending_notices") ?: 0}", color = BladeTextPrimary)
+                Text(stringResource(R.string.admin_panel), color = BladeTextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.admin_workflow_barbers_count, dashboard?.get("barbers").asRows().size), color = BladeTextPrimary)
+                Text(stringResource(R.string.admin_workflow_services_count, dashboard?.get("services").asRows().size), color = BladeTextPrimary)
+                Text(stringResource(R.string.admin_workflow_appointments_count, dashboard?.get("appointments_by_week").asRows().size), color = BladeTextPrimary)
+                Text(stringResource(R.string.admin_workflow_notices_count, dashboard?.get("pending_notices") ?: 0), color = BladeTextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onNavigate(AdminSection.BarbersList) }, modifier = Modifier.weight(1f)) { Text("Barberos") }
-                    Button(onClick = { onNavigate(AdminSection.ServicesList) }, modifier = Modifier.weight(1f)) { Text("Servicios") }
+                    Button(onClick = { onNavigate(AdminSection.BarbersList) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.admin_category_barbers))
+                    }
+                    Button(onClick = { onNavigate(AdminSection.ServicesList) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.admin_category_services))
+                    }
                 }
-                Button(onClick = { onNavigate(AdminSection.Agenda) }, modifier = Modifier.fillMaxWidth()) { Text("Ver agenda") }
+                Button(onClick = { onNavigate(AdminSection.Agenda) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.admin_nav_view_schedule))
+                }
             }
             "ProfileView" -> {
                 val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
-                AdminCard("Mi perfil") {
+                AdminCard(stringResource(R.string.admin_nav_view_profile)) {
                     AdminData(user ?: emptyMap<String, Any?>())
                     Button(onClick = { onNavigate(AdminSection.ProfileEdit) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Editar perfil")
+                        Text(stringResource(R.string.edit_profile))
                     }
                 }
             }
-            "ProfileEdit" -> AdminCard("Editar perfil") {
-                AdminField("Nombre", name) { name = it }
-                AdminField("Usuario", username) { username = it }
-                AdminField("Correo", email) { email = it }
-                AdminField("Teléfono", phone) { phone = it }
+            "ProfileEdit" -> AdminCard(stringResource(R.string.edit_profile)) {
+                AdminField(stringResource(R.string.workflow_name), name) { name = it }
+                AdminField(stringResource(R.string.auth_username), username) { username = it }
+                AdminField(stringResource(R.string.auth_email), email) { email = it }
+                AdminField(stringResource(R.string.auth_phone), phone) { phone = it }
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -289,17 +301,17 @@ fun AdminWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Guardar perfil") }
+                ) { Text(stringResource(R.string.save_profile)) }
             }
-            "ChangePass" -> AdminCard("Cambiar contraseña") {
-                AdminField("Contraseña actual", currentPassword) { currentPassword = it }
-                AdminField("Nueva contraseña", newPassword) { newPassword = it }
-                AdminField("Confirmar contraseña", confirmation) { confirmation = it }
+            "ChangePass" -> AdminCard(stringResource(R.string.change_password)) {
+                AdminField(stringResource(R.string.profile_current_password), currentPassword) { currentPassword = it }
+                AdminField(stringResource(R.string.profile_new_password), newPassword) { newPassword = it }
+                AdminField(stringResource(R.string.profile_confirm_password), confirmation) { confirmation = it }
                 Button(
                     enabled = !busy,
                     onClick = {
                         if (newPassword.length < 8 || newPassword != confirmation) {
-                            viewModel.showError("La contraseña debe tener 8 caracteres y coincidir con la confirmación.")
+                            viewModel.showError(context.getString(R.string.workflow_password_invalid))
                         } else perform(
                             action = AdminWorkflowAction.UpdatePassword(
                                 AdminPasswordUpdateRequest(
@@ -313,14 +325,16 @@ fun AdminWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Actualizar contraseña") }
+                ) { Text(stringResource(R.string.update_password)) }
             }
             "PostsWall" -> {
-                Text("Publicaciones", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Button(onClick = { onNavigate(AdminSection.PostCreate) }, modifier = Modifier.fillMaxWidth()) { Text("Nueva publicación") }
+                Text(stringResource(R.string.community_wall_title), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Button(onClick = { onNavigate(AdminSection.PostCreate) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.new_post))
+                }
                 (data as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty().forEach { post ->
                     val id = post["post_id"].asInt()
-                    AdminCard(post["date"]?.toString() ?: "Publicación") {
+                    AdminCard(post["date"]?.toString() ?: stringResource(R.string.new_post)) {
                         Text(post["content"]?.toString().orEmpty(), color = BladeTextPrimary)
                         (post["images"] as? List<*>)?.filterIsInstance<String>()?.forEach { image ->
                             PostImage(image)
@@ -335,18 +349,18 @@ fun AdminWorkflowPanel(
                                     onNavigate(AdminSection.PostCreate)
                                 },
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Editar") }
+                            ) { Text(stringResource(R.string.workflow_edit)) }
                             OutlinedButton(
                                 enabled = !busy,
                                 onClick = { perform(AdminWorkflowAction.DeletePost(id)) },
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Eliminar") }
+                            ) { Text(stringResource(R.string.workflow_delete)) }
                         }
                     }
                 }
             }
-            "PostCreate" -> AdminCard("Crear publicación") {
-                AdminField("Contenido", postContent) { postContent = it }
+            "PostCreate" -> AdminCard(stringResource(R.string.new_post)) {
+                AdminField(stringResource(R.string.share_prompt_upper), postContent) { postContent = it }
                 PostImagePicker(selectedPostImage) { selectedPostImage = it }
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
@@ -365,39 +379,41 @@ fun AdminWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
+                ) {
+                    Text(stringResource(if (editingPostId == null) R.string.publish else R.string.save_changes))
+                }
             }
             "BarbersList", "BarberRegister" -> {
                 val dashboard = data as? Map<*, *>
                 val barbers = dashboard?.get("barbers").asRows()
                 if (section == "BarbersList") {
-                    Text("Barberos", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.admin_category_barbers), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     barbers.forEach { barber ->
                         val id = barber["barber_id"].asInt()
                         val user = barber["username"] as? Map<*, *>
-                        AdminCard(user?.get("name")?.toString() ?: "Barbero") {
-                            Text("ID: $id · ${user?.get("email") ?: ""}", color = BladeTextSecondary)
+                        AdminCard(user?.get("name")?.toString() ?: stringResource(R.string.barber)) {
+                            Text(stringResource(R.string.admin_workflow_barber_id_email, id ?: "—", user?.get("email") ?: ""), color = BladeTextSecondary)
                             if (id != null) OutlinedButton(
                                 enabled = !busy,
                                 onClick = { perform(AdminWorkflowAction.ToggleBarber(id)) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Cambiar estado") }
+                            ) { Text(stringResource(R.string.admin_workflow_toggle_status)) }
                         }
                     }
                     Button(onClick = { onNavigate(AdminSection.BarberRegister) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Registrar barbero")
+                        Text(stringResource(R.string.register_barber))
                     }
-                } else AdminCard("Registrar barbero") {
-                    AdminField("Nombre", name) { name = it }
-                    AdminField("Usuario", username) { username = it }
-                    AdminField("Correo", email) { email = it }
-                    AdminField("Teléfono", phone) { phone = it }
-                    AdminField("Contraseña temporal (mínimo 8 caracteres)", password) { password = it }
+                } else AdminCard(stringResource(R.string.register_barber)) {
+                    AdminField(stringResource(R.string.workflow_name), name) { name = it }
+                    AdminField(stringResource(R.string.auth_username), username) { username = it }
+                    AdminField(stringResource(R.string.auth_email), email) { email = it }
+                    AdminField(stringResource(R.string.auth_phone), phone) { phone = it }
+                    AdminField(stringResource(R.string.admin_workflow_temporary_password), password) { password = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             if (name.isBlank() || username.isBlank() || email.isBlank() || password.length < 8) {
-                                viewModel.showError("Completa los datos; la contraseña requiere al menos 8 caracteres.")
+                                viewModel.showError(context.getString(R.string.admin_workflow_barber_invalid))
                             } else perform(
                                 AdminWorkflowAction.CreateBarber(
                                     CreateBarberRequest(
@@ -411,33 +427,33 @@ fun AdminWorkflowPanel(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Crear barbero") }
+                    ) { Text(stringResource(R.string.register_barber)) }
                 }
             }
             "NovedadesAdmin" -> (data as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty().forEach { row ->
                 val id = row["id"].asInt()
-                AdminCard("${row["type"] ?: "Aviso"} · ${row["status"] ?: ""}") {
-                    Text("${row["barber"]?.let { (it as? Map<*, *>)?.get("name") } ?: "Barbero"} · ${row["date"] ?: ""}", color = BladeTextSecondary)
+                AdminCard("${noticeTypeLabel(row["type"]?.toString())} · ${noticeStatusLabel(row["status"]?.toString())}") {
+                    Text("${row["barber"]?.let { (it as? Map<*, *>)?.get("name") } ?: stringResource(R.string.barber)} · ${row["date"] ?: ""}", color = BladeTextSecondary)
                     Text(row["reason"]?.toString().orEmpty(), color = BladeTextPrimary)
                     if (id != null && row["status"] == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { perform(AdminWorkflowAction.RespondToNotice(id, AvailabilityNoticeDecisionRequest("approved"))) }, modifier = Modifier.weight(1f)) {
-                            Text("Aprobar")
+                            Text(stringResource(R.string.approve))
                         }
                         OutlinedButton(onClick = { perform(AdminWorkflowAction.RespondToNotice(id, AvailabilityNoticeDecisionRequest("rejected"))) }, modifier = Modifier.weight(1f)) {
-                            Text("Rechazar")
+                            Text(stringResource(R.string.reject))
                         }
                     }
                 }
             }
             "Agenda" -> {
                 val rows = (data as? Map<*, *>)?.get("appointments_by_week").asRows()
-                Text("Agenda semanal", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                if (rows.isEmpty()) Text("No hay citas registradas esta semana.", color = BladeTextSecondary)
+                Text(stringResource(R.string.weekly_schedule), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                if (rows.isEmpty()) Text(stringResource(R.string.admin_workflow_no_weekly_appointments), color = BladeTextSecondary)
                 rows.forEach { AdminCard("${it["appointment_date"] ?: ""} · ${it["appointment_time"] ?: ""}") {
-                    Text("Estado: ${it["status"] ?: ""}", color = BladeTextSecondary)
-                    Text("Cliente: ${(it["client"] as? Map<*, *>)?.get("name") ?: "—"}", color = BladeTextPrimary)
-                    Text("Barbero: ${(it["barber"] as? Map<*, *>)?.get("name") ?: "—"}", color = BladeTextPrimary)
-                    Text("Servicios: ${it["services"].asRows().joinToString { service -> service["name"].toString() }}", color = BladeTextSecondary)
+                    Text(stringResource(R.string.workflow_appointment_status, appointmentStatusLabel(it["status"]?.toString())), color = BladeTextSecondary)
+                    Text(stringResource(R.string.admin_workflow_client_name, (it["client"] as? Map<*, *>)?.get("name") ?: "—"), color = BladeTextPrimary)
+                    Text(stringResource(R.string.barber_label, (it["barber"] as? Map<*, *>)?.get("name") ?: "—"), color = BladeTextPrimary)
+                    Text(stringResource(R.string.workflow_services, it["services"].asRows().joinToString { service -> service["name"].toString() }), color = BladeTextSecondary)
                 } }
             }
             "Schedule" -> {
@@ -447,14 +463,14 @@ fun AdminWorkflowPanel(
                 val selectedBarberName = barbers.firstOrNull {
                     it["barber_id"].asInt() == barberId.toIntOrNull()
                 }?.let { (it["username"] as? Map<*, *>)?.get("name")?.toString() }
-                AdminCard("Asignar horario semanal") {
+                AdminCard(stringResource(R.string.assign_schedule)) {
                     Box {
                         OutlinedButton(
                             enabled = !busy && barbers.isNotEmpty(),
                             onClick = { barberMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(selectedBarberName ?: "Selecciona un barbero")
+                            Text(selectedBarberName ?: stringResource(R.string.select_barber))
                         }
                         DropdownMenu(
                             expanded = barberMenuExpanded,
@@ -463,7 +479,7 @@ fun AdminWorkflowPanel(
                             barbers.forEach { barber ->
                                 val id = barber["barber_id"].asInt() ?: return@forEach
                                 val name = (barber["username"] as? Map<*, *>)?.get("name")
-                                    ?.toString() ?: "Barbero $id"
+                                    ?.toString() ?: stringResource(R.string.admin_workflow_barber_id, id)
                                 DropdownMenuItem(
                                     text = { Text(name) },
                                     onClick = {
@@ -476,16 +492,16 @@ fun AdminWorkflowPanel(
                         }
                     }
                     if (barbers.isEmpty()) {
-                        Text("No hay barberos para asignar horarios.", color = BladeTextSecondary)
+                        Text(stringResource(R.string.admin_workflow_no_barbers_for_schedule), color = BladeTextSecondary)
                     }
-                    AdminWeekdayField("Día a modificar", weekday) { weekday = it }
-                    AdminField("Hora de apertura", openTime) { openTime = it }
-                    AdminField("Hora de cierre", closeTime) { closeTime = it }
+                    AdminWeekdayField(stringResource(R.string.admin_workflow_day_to_change), weekday) { weekday = it }
+                    AdminField(stringResource(R.string.admin_workflow_opening_time), openTime) { openTime = it }
+                    AdminField(stringResource(R.string.admin_workflow_closing_time), closeTime) { closeTime = it }
                     Text(
-                        "Horario actual: ${schedules.joinToString {
-                            "${scheduleDayLabel(scheduleDays.getOrNull((it["weekday"].asInt() ?: 0) - 1).orEmpty())} " +
+                        stringResource(R.string.admin_workflow_current_schedule, schedules.joinToString {
+                            "${scheduleDayLabel(scheduleDays.getOrNull((it["weekday"].asInt() ?: 0) - 1).orEmpty(), context)} " +
                                 "${it["start_time"]}-${it["end_time"]}"
-                        }.ifBlank { "Sin horarios" }}",
+                        }.ifBlank { context.getString(R.string.admin_workflow_no_schedules) }),
                         color = BladeTextSecondary
                     )
                     Button(
@@ -493,7 +509,7 @@ fun AdminWorkflowPanel(
                         onClick = {
                             val id = barberId.toIntOrNull()
                             if (id == null || weekday !in setOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) {
-                                viewModel.showError("Selecciona un barbero y un día de la semana válidos.")
+                                viewModel.showError(context.getString(R.string.admin_workflow_schedule_invalid))
                             } else {
                                 val allSchedules = schedules.mapNotNull { row ->
                                     val day = scheduleDays.getOrNull((row["weekday"].asInt() ?: 0) - 1)
@@ -516,16 +532,22 @@ fun AdminWorkflowPanel(
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Guardar horario de ese día") }
+                    ) { Text(stringResource(R.string.admin_workflow_save_day_schedule)) }
                 }
             }
             "Barberia" -> {
                 val settings = (data as? Map<*, *>)?.get("settings") as? Map<*, *>
-                AdminCard("Estado y horario de la barbería") {
-                    Text("Estado actual: ${if (settings?.get("is_open") == true) "Abierta" else "Cerrada"}", color = BladeTextPrimary)
-                    AdminField("Nombre del negocio", businessName) { businessName = it }
-                    AdminField("Apertura (HH:MM)", openTime) { openTime = it }
-                    AdminField("Cierre (HH:MM)", closeTime) { closeTime = it }
+                AdminCard(stringResource(R.string.admin_workflow_shop_status_hours)) {
+                    Text(
+                        stringResource(
+                            R.string.admin_workflow_current_status,
+                            stringResource(if (settings?.get("is_open") == true) R.string.workflow_open_female else R.string.workflow_closed_female)
+                        ),
+                        color = BladeTextPrimary
+                    )
+                    AdminField(stringResource(R.string.admin_workflow_business_name), businessName) { businessName = it }
+                    AdminField(stringResource(R.string.admin_workflow_opening_time), openTime) { openTime = it }
+                    AdminField(stringResource(R.string.admin_workflow_closing_time), closeTime) { closeTime = it }
                     Button(
                         enabled = !busy,
                         onClick = {
@@ -536,40 +558,49 @@ fun AdminWorkflowPanel(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Guardar datos y horario") }
+                    ) { Text(stringResource(R.string.admin_workflow_save_shop)) }
                     OutlinedButton(
                         enabled = !busy,
                         onClick = { perform(AdminWorkflowAction.ToggleBarbershop) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Abrir / cerrar barbería") }
+                    ) { Text(stringResource(R.string.admin_workflow_toggle_shop)) }
                 }
             }
             "ServiceRegister", "ServicesList" -> {
                 val services = (data as? Map<*, *>)?.get("services").asRows()
                 if (section == "ServicesList") {
-                    Text("Servicios", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.admin_category_services), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     services.forEach { row ->
                         val id = row["service_id"].asInt()
-                        AdminCard(row["name"]?.toString() ?: "Servicio") {
-                            Text("${row["price"] ?: "—"} · ${row["duration_minutes"] ?: "—"} min", color = BladeTextSecondary)
+                        AdminCard(row["name"]?.toString() ?: stringResource(R.string.workflow_service_fallback)) {
+                            Text(
+                                stringResource(
+                                    R.string.workflow_service_price_duration,
+                                    row["price"] ?: "—",
+                                    row["duration_minutes"] ?: "—"
+                                ),
+                                color = BladeTextSecondary
+                            )
                             if (id != null) OutlinedButton(
                                 enabled = !busy,
                                 onClick = { perform(AdminWorkflowAction.DeleteService(id)) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Eliminar servicio") }
+                            ) { Text(stringResource(R.string.admin_workflow_delete_service)) }
                         }
                     }
-                    Button(onClick = { onNavigate(AdminSection.ServiceRegister) }, modifier = Modifier.fillMaxWidth()) { Text("Agregar servicio") }
-                } else AdminCard("Crear servicio") {
-                    AdminField("Nombre", name) { name = it }
-                    AdminField("Descripción", description) { description = it }
-                    AdminField("Precio", price) { price = it }
-                    AdminField("Duración (minutos)", duration) { duration = it }
+                    Button(onClick = { onNavigate(AdminSection.ServiceRegister) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.admin_workflow_add_service))
+                    }
+                } else AdminCard(stringResource(R.string.service_register_title)) {
+                    AdminField(stringResource(R.string.workflow_name), name) { name = it }
+                    AdminField(stringResource(R.string.field_description), description) { description = it }
+                    AdminField(stringResource(R.string.service_price), price) { price = it }
+                    AdminField(stringResource(R.string.duration_minutes), duration) { duration = it }
                     Button(enabled = !busy, onClick = {
                         val amount = price.toDoubleOrNull()
                         val minutes = duration.toIntOrNull()
                         if (name.isBlank() || amount == null || minutes == null || minutes < 1) {
-                            viewModel.showError("Completa nombre, precio y duración válidos.")
+                            viewModel.showError(context.getString(R.string.workflow_service_invalid))
                         } else perform(
                             AdminWorkflowAction.CreateService(
                                 ServiceCreateRequest(
@@ -580,20 +611,20 @@ fun AdminWorkflowPanel(
                                 )
                             )
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Guardar servicio") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_service)) }
                 }
             }
             "FilaConfig" -> {
                 val configuration = (data as? Map<*, *>)?.get("configuration") as? Map<*, *>
-                AdminCard("Configuración de fila virtual") {
+                AdminCard(stringResource(R.string.admin_workflow_queue_configuration)) {
                     Text(
-                        if (configuration == null) "No hay una fila programada."
-                        else "Vigencia: ${formatDateTime(queueStart)} – ${formatDateTime(queueEnd)}",
+                        if (configuration == null) stringResource(R.string.admin_workflow_queue_not_scheduled)
+                        else stringResource(R.string.admin_workflow_queue_validity, formatDateTime(queueStart), formatDateTime(queueEnd)),
                         color = BladeTextPrimary
                     )
-                    AdminDateTimeField("Inicio de la fila", queueStart) { queueStart = it }
-                    AdminDateTimeField("Fin de la fila", queueEnd) { queueEnd = it }
-                    AdminField("Tiempo estimado por turno (minutos)", queueInterval) { queueInterval = it }
+                    AdminDateTimeField(stringResource(R.string.admin_workflow_queue_start), queueStart) { queueStart = it }
+                    AdminDateTimeField(stringResource(R.string.admin_workflow_queue_end), queueEnd) { queueEnd = it }
+                    AdminField(stringResource(R.string.admin_workflow_queue_interval), queueInterval) { queueInterval = it }
                     Button(enabled = !busy, onClick = {
                         val interval = queueInterval.toIntOrNull()
                         val startMillis = parseDateTimeMillis(queueStart)
@@ -603,24 +634,33 @@ fun AdminWorkflowPanel(
                             endMillis == null ||
                             endMillis <= startMillis ||
                             interval !in 5..120
-                        ) viewModel.showError("Selecciona un inicio y fin válidos, y un intervalo entre 5 y 120 minutos.")
+                        ) viewModel.showError(context.getString(R.string.admin_workflow_queue_invalid))
                         else perform(
                             AdminWorkflowAction.UpdateQueue(
                                 QueueConfigurationRequest(queueStart, queueEnd, interval ?: 30)
                             )
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Activar / actualizar fila") }
-                    OutlinedButton(enabled = !busy, onClick = { perform(AdminWorkflowAction.DeactivateQueue) }, modifier = Modifier.fillMaxWidth()) { Text("Desactivar fila") }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.admin_workflow_queue_activate))
+                    }
+                    OutlinedButton(enabled = !busy, onClick = { perform(AdminWorkflowAction.DeactivateQueue) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.admin_workflow_queue_deactivate))
+                    }
                 }
             }
             "Promociones" -> {
                 val promotions = (data as? Map<*, *>)?.get("promotions").asRows()
                 promotions.forEach { row ->
                     val id = row["promotion_id"].asInt()
-                    AdminCard(row["name"]?.toString() ?: "Promoción") {
+                    AdminCard(row["name"]?.toString() ?: stringResource(R.string.admin_workflow_promotion_fallback)) {
                         Text(row["description"]?.toString().orEmpty(), color = BladeTextSecondary)
                         Text(
-                            "${formatDate(row["start_date"]?.toString())} – ${formatDate(row["expiration_date"]?.toString())} · ${if (row["active"] == true) "Activa" else "Inactiva"}",
+                            stringResource(
+                                R.string.admin_workflow_promotion_dates_status,
+                                formatDate(row["start_date"]?.toString()),
+                                formatDate(row["expiration_date"]?.toString()),
+                                stringResource(if (row["active"] == true) R.string.promotion_current_status else R.string.promotion_inactive_status)
+                            ),
                             color = BladeTextSecondary
                         )
                         if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -631,25 +671,25 @@ fun AdminWorkflowPanel(
                                 promotionTerms = row["terms"]?.toString().orEmpty()
                                 startDate = row["start_date"]?.toString().orEmpty()
                                 endDate = row["expiration_date"]?.toString().orEmpty()
-                            }, modifier = Modifier.weight(1f)) { Text("Editar") }
+                            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.workflow_edit)) }
                             OutlinedButton(onClick = { perform(AdminWorkflowAction.TogglePromotion(id)) }, modifier = Modifier.weight(1f)) {
-                                Text("Activar / desactivar")
+                                Text(stringResource(R.string.admin_workflow_toggle_promotion))
                             }
                         }
                     }
                 }
-                AdminCard(if (editingPromotionId == null) "Crear promoción" else "Editar promoción") {
-                    AdminField("Nombre", promotionName) { promotionName = it }
-                    AdminField("Descripción", promotionDescription) { promotionDescription = it }
-                    AdminField("Términos", promotionTerms) { promotionTerms = it }
-                    AdminDatePickerField("Fecha de inicio", startDate) { startDate = it }
-                    AdminDatePickerField("Fecha de vencimiento", endDate) { endDate = it }
+                AdminCard(stringResource(if (editingPromotionId == null) R.string.new_promotion else R.string.workflow_edit_promotion)) {
+                    AdminField(stringResource(R.string.workflow_name), promotionName) { promotionName = it }
+                    AdminField(stringResource(R.string.field_description), promotionDescription) { promotionDescription = it }
+                    AdminField(stringResource(R.string.admin_workflow_terms), promotionTerms) { promotionTerms = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_start_date), startDate) { startDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_expiration_date), endDate) { endDate = it }
                     Button(enabled = !busy, onClick = {
                         if (
                             promotionName.isBlank() || promotionDescription.isBlank() ||
                             parseDateMillis(startDate) == null || parseDateMillis(endDate) == null ||
                             endDate < startDate
-                        ) viewModel.showError("Completa nombre y descripción, y revisa que las fechas sean válidas.")
+                        ) viewModel.showError(context.getString(R.string.admin_workflow_promotion_invalid))
                         else {
                             val payload = PromotionRequest(
                                 name = promotionName.trim(),
@@ -671,29 +711,29 @@ fun AdminWorkflowPanel(
                             )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (editingPromotionId == null) "Guardar promoción" else "Actualizar promoción")
+                        Text(stringResource(if (editingPromotionId == null) R.string.admin_workflow_save_promotion else R.string.admin_workflow_update_promotion))
                     }
                 }
             }
             "HistorialBarberos" -> {
                 val history = data as? BarberHistoryDto
-                AdminCard("Filtrar historial") {
-                    AdminDatePickerField("Desde", historyStartDate) { historyStartDate = it }
-                    AdminDatePickerField("Hasta", historyEndDate) { historyEndDate = it }
+                AdminCard(stringResource(R.string.admin_workflow_filter_history)) {
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_from), historyStartDate) { historyStartDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_until), historyEndDate) { historyEndDate = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             if (historyStartDate > historyEndDate) {
-                                viewModel.showError("La fecha inicial debe ser anterior a la fecha final.")
+                                viewModel.showError(context.getString(R.string.admin_workflow_date_order_invalid))
                             } else {
                                 viewModel.load(requestForSection())
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Buscar citas completadas") }
+                    ) { Text(stringResource(R.string.admin_workflow_search_completed_appointments)) }
                 }
                 Text(
-                    "${history?.total ?: 0} citas completadas",
+                    stringResource(R.string.admin_workflow_completed_count, history?.total ?: 0),
                     color = BladeTextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -701,95 +741,110 @@ fun AdminWorkflowPanel(
                     AdminAppointmentCard(appointment)
                 }
                 if (!loading && history?.data.isNullOrEmpty()) {
-                    Text("No hay citas completadas en este rango.", color = BladeTextSecondary)
+                    Text(stringResource(R.string.admin_workflow_no_completed_appointments), color = BladeTextSecondary)
                 }
             }
             "FidelidadConfig" -> {
                 val loyalty = data as? Map<*, *>
-                AdminCard("Configuración de fidelidad") {
-                    AdminField("Visitas necesarias", visitsThreshold) { visitsThreshold = it }
-                    AdminField("Beneficio", benefitDescription) { benefitDescription = it }
+                AdminCard(stringResource(R.string.loyalty_program)) {
+                    AdminField(stringResource(R.string.visits_required), visitsThreshold) { visitsThreshold = it }
+                    AdminField(stringResource(R.string.benefit_description), benefitDescription) { benefitDescription = it }
                     Button(enabled = !busy, onClick = {
                         val threshold = visitsThreshold.toIntOrNull()
-                        if (threshold == null) viewModel.showError("Indica un número de visitas válido.")
+                        if (threshold == null) viewModel.showError(context.getString(R.string.admin_workflow_visits_invalid))
                         else perform(
                             AdminWorkflowAction.UpdateLoyalty(
                                 LoyaltyConfigurationRequest(threshold, benefitDescription.trim())
                             )
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración") }
-                    AdminField("ID del cliente para canjear", clientId) { clientId = it }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_configuration)) }
+                    AdminField(stringResource(R.string.admin_workflow_client_id), clientId) { clientId = it }
                     OutlinedButton(enabled = !busy, onClick = {
                         val id = clientId.toIntOrNull()
-                        if (id == null) viewModel.showError("Indica un ID de cliente válido.")
+                        if (id == null) viewModel.showError(context.getString(R.string.admin_workflow_client_id_invalid))
                         else perform(AdminWorkflowAction.RedeemLoyalty(id))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Canjear beneficio") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.admin_workflow_redeem_benefit)) }
                     AdminRows(loyalty?.get("loyalty_cards"))
                 }
             }
             "Notificaciones" -> {
                 val rows = (data as? Map<*, *>)?.get("notifications").asRows()
                 Button(enabled = !busy, onClick = { perform(AdminWorkflowAction.MarkAllNotificationsRead) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Marcar todas como leídas")
+                    Text(stringResource(R.string.mark_all_read))
                 }
                 rows.forEach { row ->
                     val id = row["id"].asInt()
-                    AdminCard(row["type"]?.toString() ?: "Notificación") {
+                    AdminCard(row["type"]?.toString() ?: stringResource(R.string.notifications)) {
                         Text(row["message"]?.toString().orEmpty(), color = BladeTextPrimary)
-                        Text(if (row["read"] == true) "Leída" else "Sin leer", color = BladeTextSecondary)
-                        if (id != null && row["read"] != true) OutlinedButton(onClick = { perform(AdminWorkflowAction.MarkNotificationRead(id)) }) { Text("Marcar leída") }
+                        Text(
+                            stringResource(if (row["read"] == true) R.string.workflow_notification_read else R.string.workflow_notification_unread),
+                            color = BladeTextSecondary
+                        )
+                        if (id != null && row["read"] != true) OutlinedButton(onClick = { perform(AdminWorkflowAction.MarkNotificationRead(id)) }) {
+                            Text(stringResource(R.string.workflow_mark_read))
+                        }
                     }
                 }
             }
             "Comisiones" -> {
                 val commissionData = data as? Map<*, *>
-                AdminCard("Comisiones generadas") {
-                    AdminDatePickerField("Desde", commissionStartDate) { commissionStartDate = it }
-                    AdminDatePickerField("Hasta", commissionEndDate) { commissionEndDate = it }
+                AdminCard(stringResource(R.string.admin_workflow_commissions_generated)) {
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_from), commissionStartDate) { commissionStartDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_until), commissionEndDate) { commissionEndDate = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             if (commissionStartDate > commissionEndDate) {
-                                viewModel.showError("La fecha inicial debe ser anterior a la fecha final.")
+                                viewModel.showError(context.getString(R.string.admin_workflow_date_order_invalid))
                             } else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Consultar comisiones") }
+                    ) { Text(stringResource(R.string.admin_workflow_query_commissions)) }
                     val commissions = (commissionData?.get("commissions") as? List<*>)
                         ?.filterIsInstance<CommissionDto>()
                         .orEmpty()
                     if (commissions.isEmpty()) {
-                        Text("No hay comisiones para este período.", color = BladeTextSecondary)
+                        Text(stringResource(R.string.admin_workflow_no_commissions), color = BladeTextSecondary)
                     }
                     commissions.forEach { commission ->
                         AdminCard("${formatDate(commission.date)} · Cita #${commission.appointmentId}") {
-                            Text("Barbero #${commission.barberId}", color = BladeTextSecondary)
+                            Text(stringResource(R.string.admin_workflow_barber_id, commission.barberId), color = BladeTextSecondary)
                             Text(
-                                "Base ${formatMoney(commission.baseAmount)} · ${commission.percentage}% · Comisión ${formatMoney(commission.commissionAmount)}",
+                                stringResource(
+                                    R.string.admin_workflow_commission_breakdown,
+                                    formatMoney(commission.baseAmount),
+                                    commission.percentage,
+                                    formatMoney(commission.commissionAmount)
+                                ),
                                 color = BladeTextPrimary
                             )
                         }
                     }
                 }
-                AdminCard("Reglas de comisión") {
+                AdminCard(stringResource(R.string.admin_workflow_commission_rules)) {
                     (commissionData?.get("configurations") as? List<*>)
                         ?.filterIsInstance<CommissionConfigurationDto>()
                         .orEmpty()
                         .forEach { config ->
                         Text(
-                            "${config.percentage}% · ${formatDate(config.effectiveFrom)} – ${config.effectiveUntil?.let(::formatDate) ?: "Sin fecha de fin"}",
+                            stringResource(
+                                R.string.admin_workflow_commission_effective_dates,
+                                config.percentage,
+                                formatDate(config.effectiveFrom),
+                                config.effectiveUntil?.let { formatDate(it) } ?: stringResource(R.string.admin_workflow_no_end_date)
+                            ),
                             color = BladeTextSecondary
                         )
                         OutlinedButton(
                             enabled = !busy,
                             onClick = { perform(AdminWorkflowAction.DeleteCommissionConfiguration(config.id)) },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Eliminar regla") }
+                        ) { Text(stringResource(R.string.admin_workflow_delete_rule)) }
                     }
-                    AdminField("Porcentaje", percentage) { percentage = it }
-                    AdminDatePickerField("Vigente desde", effectiveFrom) { effectiveFrom = it }
-                    AdminDatePickerField("Vigente hasta (opcional)", effectiveUntil, allowClear = true) { effectiveUntil = it }
-                    AdminField("ID de servicio (opcional)", serviceId) { serviceId = it }
+                    AdminField(stringResource(R.string.admin_workflow_percentage), percentage) { percentage = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_effective_from), effectiveFrom) { effectiveFrom = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_effective_until), effectiveUntil, allowClear = true) { effectiveUntil = it }
+                    AdminField(stringResource(R.string.admin_workflow_service_id_optional), serviceId) { serviceId = it }
                     Button(enabled = !busy, onClick = {
                         val percent = percentage.toDoubleOrNull()
                         if (
@@ -798,7 +853,7 @@ fun AdminWorkflowPanel(
                             (effectiveUntil.isNotBlank() &&
                                 (parseDateMillis(effectiveUntil) == null || effectiveUntil < effectiveFrom)) ||
                             (serviceId.isNotBlank() && serviceId.toIntOrNull() == null)
-                        ) viewModel.showError("Revisa el porcentaje, las fechas y el servicio seleccionado.")
+                        ) viewModel.showError(context.getString(R.string.admin_workflow_commission_invalid))
                         else perform(
                             AdminWorkflowAction.CreateCommissionConfiguration(
                                 CommissionConfigurationRequest(
@@ -809,28 +864,28 @@ fun AdminWorkflowPanel(
                                 )
                             )
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Guardar regla") }
-                    AdminDatePickerField("Calcular desde", commissionStartDate) { commissionStartDate = it }
-                    AdminDatePickerField("Calcular hasta", commissionEndDate) { commissionEndDate = it }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.admin_workflow_save_rule)) }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_calculate_from), commissionStartDate) { commissionStartDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_calculate_until), commissionEndDate) { commissionEndDate = it }
                     OutlinedButton(onClick = {
                         if (
                             parseDateMillis(commissionStartDate) == null ||
                             parseDateMillis(commissionEndDate) == null ||
                             commissionStartDate > commissionEndDate
-                        ) viewModel.showError("Selecciona un rango de fechas válido.")
+                        ) viewModel.showError(context.getString(R.string.admin_workflow_date_range_invalid))
                         else perform(
                             AdminWorkflowAction.CalculateCommissions(
                                 CommissionCalculationRequest(commissionStartDate, commissionEndDate)
                             )
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Calcular comisiones") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.admin_workflow_calculate_commissions)) }
                 }
             }
             "Reportes" -> {
                 val report = data as? AdminReportsDto
-                AdminCard("Período del reporte") {
-                    AdminDatePickerField("Desde", reportStartDate) { reportStartDate = it }
-                    AdminDatePickerField("Hasta", reportEndDate) { reportEndDate = it }
+                AdminCard(stringResource(R.string.admin_workflow_report_period)) {
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_from), reportStartDate) { reportStartDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_until), reportEndDate) { reportEndDate = it }
                     Button(
                         enabled = !busy,
                         onClick = {
@@ -838,27 +893,27 @@ fun AdminWorkflowPanel(
                                 parseDateMillis(reportStartDate) == null ||
                                 parseDateMillis(reportEndDate) == null ||
                                 reportStartDate > reportEndDate
-                            ) viewModel.showError("Selecciona un rango de fechas válido.")
+                            ) viewModel.showError(context.getString(R.string.admin_workflow_date_range_invalid))
                             else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Actualizar reporte") }
+                    ) { Text(stringResource(R.string.admin_workflow_update_report)) }
                 }
                 if (report != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AdminMetricCard("Ventas", formatMoney(report.totalRevenue), Modifier.weight(1f))
-                        AdminMetricCard("Citas", report.appointmentCount.toString(), Modifier.weight(1f))
+                        AdminMetricCard(stringResource(R.string.admin_workflow_sales), formatMoney(report.totalRevenue), Modifier.weight(1f))
+                        AdminMetricCard(stringResource(R.string.appointments_label), report.appointmentCount.toString(), Modifier.weight(1f))
                     }
-                    AdminCard("Resumen") {
-                        Text("Promedio por cita: ${formatMoney(report.averageTicket)}", color = BladeTextPrimary)
+                    AdminCard(stringResource(R.string.admin_workflow_summary)) {
+                        Text(stringResource(R.string.admin_workflow_average_ticket, formatMoney(report.averageTicket)), color = BladeTextPrimary)
                         Text(
                             "${formatDate(report.startDate)} – ${formatDate(report.endDate)}",
                             color = BladeTextSecondary
                         )
                     }
-                    AdminCard("Ventas por día") {
+                    AdminCard(stringResource(R.string.admin_workflow_sales_by_day)) {
                         if (report.dailyRevenue.isEmpty()) {
-                            Text("No hay ventas registradas en este período.", color = BladeTextSecondary)
+                            Text(stringResource(R.string.admin_workflow_no_sales), color = BladeTextSecondary)
                         }
                         report.dailyRevenue.forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -867,13 +922,13 @@ fun AdminWorkflowPanel(
                             }
                         }
                     }
-                    AdminCard("Servicios más solicitados") {
+                    AdminCard(stringResource(R.string.popular_services)) {
                         if (report.popularServices.isEmpty()) {
-                            Text("No hay servicios completados en este período.", color = BladeTextSecondary)
+                            Text(stringResource(R.string.admin_workflow_no_services_completed), color = BladeTextSecondary)
                         }
                         report.popularServices.forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${row.name} · ${row.frequency} citas", color = BladeTextPrimary)
+                                Text(stringResource(R.string.admin_workflow_popular_service_count, row.name, row.frequency), color = BladeTextPrimary)
                                 Text(formatMoney(row.totalRevenue), color = BladeTextPrimary)
                             }
                         }
@@ -883,9 +938,9 @@ fun AdminWorkflowPanel(
             "Ingresos" -> {
                 val income = data as? Map<*, *>
                 val summary = income?.get("summary") as? Map<*, *>
-                AdminCard("Filtrar ingresos") {
-                    AdminDatePickerField("Desde", incomeStartDate) { incomeStartDate = it }
-                    AdminDatePickerField("Hasta", incomeEndDate) { incomeEndDate = it }
+                AdminCard(stringResource(R.string.admin_workflow_filter_income)) {
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_from), incomeStartDate) { incomeStartDate = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_until), incomeEndDate) { incomeEndDate = it }
                     Button(
                         enabled = !busy,
                         onClick = {
@@ -893,21 +948,21 @@ fun AdminWorkflowPanel(
                                 parseDateMillis(incomeStartDate) == null ||
                                 parseDateMillis(incomeEndDate) == null ||
                                 incomeStartDate > incomeEndDate
-                            ) viewModel.showError("Selecciona un rango de fechas válido.")
+                            ) viewModel.showError(context.getString(R.string.admin_workflow_date_range_invalid))
                             else viewModel.load(requestForSection())
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Consultar ingresos") }
+                    ) { Text(stringResource(R.string.admin_workflow_query_income)) }
                 }
                 if (summary != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AdminMetricCard(
-                            "Total",
+                            stringResource(R.string.total_collected),
                             formatMoney(summary["total"].asDouble() ?: 0.0),
                             Modifier.weight(1f)
                         )
                         AdminMetricCard(
-                            "Pagos",
+                            stringResource(R.string.admin_workflow_payments),
                             (summary["appointment_count"].asInt() ?: 0).toString(),
                             Modifier.weight(1f)
                         )
@@ -915,26 +970,35 @@ fun AdminWorkflowPanel(
                 }
                 (income?.get("data") as? List<*>)?.filterIsInstance<Map<*, *>>()
                     .orEmpty().forEach { payment ->
-                        AdminCard("Pago · ${formatDateTime(payment["payment_date"]?.toString())}") {
+                        AdminCard(stringResource(R.string.admin_workflow_payment_date, formatDateTime(payment["payment_date"]?.toString()))) {
                             Text(formatMoney(payment["amount"].asDouble() ?: 0.0), color = BladeTextPrimary)
                             Text(
-                                "Método: ${payment["payment_method"]?.toString()?.ifBlank { "Sin especificar" } ?: "Sin especificar"}",
+                                stringResource(
+                                    R.string.admin_workflow_payment_method,
+                                    payment["payment_method"]?.toString()?.ifBlank { null }
+                                        ?: stringResource(R.string.admin_workflow_unspecified)
+                                ),
                                 color = BladeTextSecondary
                             )
                         }
                     }
                 if (income != null && (income["data"] as? List<*>)?.isEmpty() != false) {
-                    Text("No hay ingresos registrados en este período.", color = BladeTextSecondary)
+                    Text(stringResource(R.string.admin_workflow_no_income), color = BladeTextSecondary)
                 }
             }
             "InventarioEgresos" -> {
                 val bundle = data as? Map<*, *>
-                AdminCard("Inventario") {
+                AdminCard(stringResource(R.string.admin_workflow_inventory_title)) {
                     bundle?.get("inventory").asRows().forEach { item ->
                         val id = item["id"].asInt()
-                        AdminCard(item["name"]?.toString() ?: "Artículo") {
+                        AdminCard(item["name"]?.toString() ?: stringResource(R.string.admin_workflow_item_fallback)) {
                             Text(
-                                "Stock: ${item["current_quantity"] ?: "—"} ${item["unit"] ?: ""} · mínimo ${item["minimum_quantity"] ?: "—"}",
+                                stringResource(
+                                    R.string.admin_workflow_stock_summary,
+                                    item["current_quantity"] ?: "—",
+                                    item["unit"] ?: "",
+                                    item["minimum_quantity"] ?: "—"
+                                ),
                                 color = BladeTextSecondary
                             )
                             if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -946,21 +1010,21 @@ fun AdminWorkflowPanel(
                                     quantity = item["current_quantity"]?.toString().orEmpty()
                                     description = item["description"]?.toString().orEmpty()
                                     viewModel.clearInventoryMovements()
-                                }, modifier = Modifier.weight(1f)) { Text("Editar") }
+                                }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.workflow_edit)) }
                                 OutlinedButton(
                                     enabled = !busy,
                                     onClick = { perform(AdminWorkflowAction.DeleteInventory(id)) },
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Eliminar") }
+                                ) { Text(stringResource(R.string.workflow_delete)) }
                             }
                             if (id != null) OutlinedButton(
                                 onClick = { viewModel.loadInventoryMovements(id) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Ver movimientos") }
+                            ) { Text(stringResource(R.string.admin_workflow_view_movements)) }
                             if (movementItemId == id) {
-                                Text("Movimientos recientes", color = BladeTextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.admin_workflow_recent_movements), color = BladeTextPrimary, fontWeight = FontWeight.SemiBold)
                                 if (movementRows.isEmpty()) {
-                                    Text("Este artículo todavía no tiene movimientos.", color = BladeTextSecondary)
+                                    Text(stringResource(R.string.admin_workflow_no_movements), color = BladeTextSecondary)
                                 }
                                 movementRows.forEach { movement ->
                                     Text(
@@ -968,7 +1032,7 @@ fun AdminWorkflowPanel(
                                         color = BladeTextPrimary
                                     )
                                     Text(
-                                        "${movement.reason ?: "Sin motivo"} · ${formatDateTime(movement.date)} · ${movement.username}",
+                                        "${movement.reason ?: stringResource(R.string.admin_workflow_no_reason)} · ${formatDateTime(movement.date)} · ${movement.username}",
                                         color = BladeTextSecondary,
                                         fontSize = 12.sp
                                     )
@@ -976,16 +1040,16 @@ fun AdminWorkflowPanel(
                             }
                         }
                     }
-                    AdminField("Nombre", itemName) { itemName = it }
-                    AdminField("Unidad", itemUnit) { itemUnit = it }
-                    AdminField("Cantidad inicial", quantity) { quantity = it }
-                    AdminField("Cantidad mínima", minimumQuantity) { minimumQuantity = it }
-                    AdminField("Descripción", description) { description = it }
+                    AdminField(stringResource(R.string.workflow_name), itemName) { itemName = it }
+                    AdminField(stringResource(R.string.admin_workflow_unit), itemUnit) { itemUnit = it }
+                    AdminField(stringResource(R.string.admin_workflow_initial_quantity), quantity) { quantity = it }
+                    AdminField(stringResource(R.string.admin_workflow_minimum_quantity), minimumQuantity) { minimumQuantity = it }
+                    AdminField(stringResource(R.string.field_description), description) { description = it }
                     Button(enabled = !busy, onClick = {
                         val current = quantity.toDoubleOrNull()
                         val min = minimumQuantity.toDoubleOrNull()
                         if (itemName.isBlank() || itemUnit.isBlank() || current == null || min == null) {
-                            viewModel.showError("Completa nombre, unidad y cantidades válidas.")
+                            viewModel.showError(context.getString(R.string.admin_workflow_inventory_invalid))
                         } else {
                             val id = inventoryItemId
                             val action = if (id == null) {
@@ -1022,18 +1086,18 @@ fun AdminWorkflowPanel(
                             )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (inventoryItemId == null) "Agregar al inventario" else "Guardar cambios del artículo")
+                        Text(stringResource(if (inventoryItemId == null) R.string.admin_workflow_add_inventory_item else R.string.admin_workflow_save_inventory_item))
                     }
                     if (inventoryItemId != null) {
-                        AdminField("Cantidad para entrada/salida", stockAmount) { stockAmount = it }
-                        AdminField("Motivo del movimiento", stockReason) { stockReason = it }
-                        AdminField("Nuevo stock para ajuste", adjustedQuantity) { adjustedQuantity = it }
+                        AdminField(stringResource(R.string.admin_workflow_stock_in_out_quantity), stockAmount) { stockAmount = it }
+                        AdminField(stringResource(R.string.admin_workflow_movement_reason), stockReason) { stockReason = it }
+                        AdminField(stringResource(R.string.admin_workflow_adjusted_stock), adjustedQuantity) { adjustedQuantity = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(enabled = !busy, onClick = {
                                 val amount = stockAmount.toDoubleOrNull()
                                 val id = inventoryItemId
                                 if (amount == null || amount <= 0 || id == null) {
-                                    viewModel.showError("Indica una cantidad positiva.")
+                                    viewModel.showError(context.getString(R.string.admin_workflow_positive_quantity))
                                 } else perform(
                                     AdminWorkflowAction.StockIn(
                                         id,
@@ -1041,12 +1105,12 @@ fun AdminWorkflowPanel(
                                     ),
                                     onSuccess = { viewModel.loadInventoryMovements(id) }
                                 )
-                            }, modifier = Modifier.weight(1f)) { Text("Entrada") }
+                            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.barber_queue_start)) }
                             OutlinedButton(enabled = !busy, onClick = {
                                 val amount = stockAmount.toDoubleOrNull()
                                 val id = inventoryItemId
                                 if (amount == null || amount <= 0 || id == null) {
-                                    viewModel.showError("Indica una cantidad positiva.")
+                                    viewModel.showError(context.getString(R.string.admin_workflow_positive_quantity))
                                 } else perform(
                                     AdminWorkflowAction.StockOut(
                                         id,
@@ -1054,13 +1118,13 @@ fun AdminWorkflowPanel(
                                     ),
                                     onSuccess = { viewModel.loadInventoryMovements(id) }
                                 )
-                            }, modifier = Modifier.weight(1f)) { Text("Salida") }
+                            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.admin_workflow_stock_out)) }
                         }
                         OutlinedButton(enabled = !busy, onClick = {
                             val amount = adjustedQuantity.toDoubleOrNull()
                             val id = inventoryItemId
                             if (amount == null || amount < 0 || id == null) {
-                                viewModel.showError("Indica una cantidad válida.")
+                                viewModel.showError(context.getString(R.string.admin_workflow_quantity_invalid))
                             } else perform(
                                 AdminWorkflowAction.AdjustStock(
                                     id,
@@ -1068,20 +1132,20 @@ fun AdminWorkflowPanel(
                                 ),
                                 onSuccess = { viewModel.loadInventoryMovements(id) }
                             )
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Ajustar inventario") }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.admin_workflow_adjust_inventory)) }
                     }
                 }
-                AdminCard("Registrar egreso") {
-                    AdminField("Categoría", expenseCategory) { expenseCategory = it }
-                    AdminField("Descripción", expenseDescription) { expenseDescription = it }
-                    AdminField("Monto", expenseAmount) { expenseAmount = it }
-                    AdminDatePickerField("Fecha del egreso", expenseDate) { expenseDate = it }
+                AdminCard(stringResource(R.string.admin_workflow_register_expense)) {
+                    AdminField(stringResource(R.string.admin_workflow_category), expenseCategory) { expenseCategory = it }
+                    AdminField(stringResource(R.string.field_description), expenseDescription) { expenseDescription = it }
+                    AdminField(stringResource(R.string.admin_workflow_amount), expenseAmount) { expenseAmount = it }
+                    AdminDatePickerField(stringResource(R.string.admin_workflow_expense_date), expenseDate) { expenseDate = it }
                     Button(enabled = !busy, onClick = {
                         val amount = expenseAmount.toDoubleOrNull()
                         if (
                             expenseCategory.isBlank() || expenseDescription.isBlank() ||
                             amount == null || amount <= 0 || parseDateMillis(expenseDate) == null
-                        ) viewModel.showError("Completa categoría, descripción, un monto positivo y una fecha.")
+                        ) viewModel.showError(context.getString(R.string.admin_workflow_expense_invalid))
                         else {
                             val payload = ExpenseRequest(
                                 category = expenseCategory.trim(),
@@ -1104,12 +1168,12 @@ fun AdminWorkflowPanel(
                             )
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (expenseId == null) "Guardar egreso" else "Actualizar egreso")
+                        Text(stringResource(if (expenseId == null) R.string.admin_workflow_save_expense else R.string.admin_workflow_update_expense))
                     }
-                    Text("Egresos registrados", color = BladeTextPrimary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.admin_workflow_registered_expenses), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
                     bundle?.get("expenses").asRows().forEach { expense ->
                         val id = expense["id"].asInt()
-                        AdminCard(expense["description"]?.toString() ?: "Egreso") {
+                        AdminCard(expense["description"]?.toString() ?: stringResource(R.string.admin_workflow_expense_fallback)) {
                             Text(
                                 "${formatDate(expense["date"]?.toString())} · ${formatMoney(expense["amount"].asDouble() ?: 0.0)} · ${expense["category"]}",
                                 color = BladeTextSecondary
@@ -1121,12 +1185,12 @@ fun AdminWorkflowPanel(
                                     expenseDescription = expense["description"]?.toString().orEmpty()
                                     expenseAmount = expense["amount"]?.toString().orEmpty()
                                     expenseDate = expense["date"]?.toString().orEmpty()
-                                }, modifier = Modifier.weight(1f)) { Text("Editar") }
+                                }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.workflow_edit)) }
                                 OutlinedButton(
                                     enabled = !busy,
                                     onClick = { perform(AdminWorkflowAction.DeleteExpense(id)) },
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Eliminar") }
+                                ) { Text(stringResource(R.string.workflow_delete)) }
                             }
                         }
                     }
@@ -1160,10 +1224,19 @@ private fun AdminDatePickerField(
     var pickerVisible by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(onClick = { pickerVisible = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ${formatDate(value).takeUnless { value.isBlank() } ?: "Seleccionar fecha"}")
+            Text(
+                stringResource(
+                    R.string.admin_workflow_field_value,
+                    label,
+                    formatDate(value).takeUnless { value.isBlank() }
+                        ?: stringResource(R.string.admin_workflow_select_date)
+                )
+            )
         }
         if (allowClear && value.isNotBlank()) {
-            TextButton(onClick = { onChange("") }) { Text("Quitar fecha") }
+            TextButton(onClick = { onChange("") }) {
+                Text(stringResource(R.string.admin_workflow_clear_date))
+            }
         }
     }
     if (pickerVisible) {
@@ -1180,10 +1253,12 @@ private fun AdminDatePickerField(
                             datePickerState.selectedDateMillis?.let { onChange(formatIsoDate(it)) }
                             pickerVisible = false
                         }
-                    ) { Text("Aceptar") }
+                    ) { Text(stringResource(R.string.workflow_accept)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pickerVisible = false }) { Text("Cancelar") }
+                    TextButton(onClick = { pickerVisible = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             ) {
                 DatePicker(state = datePickerState)
@@ -1225,7 +1300,14 @@ private fun AdminDateTimeField(label: String, value: String, onChange: (String) 
         },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text("$label: ${formatDateTime(value).takeUnless { value.isBlank() } ?: "Elegir fecha y hora"}")
+        Text(
+            stringResource(
+                R.string.admin_workflow_field_value,
+                label,
+                formatDateTime(value).takeUnless { value.isBlank() }
+                    ?: stringResource(R.string.admin_workflow_choose_datetime)
+            )
+        )
     }
 }
 
@@ -1239,23 +1321,33 @@ private fun AdminMetricCard(title: String, value: String, modifier: Modifier = M
 @Composable
 private fun AdminAppointmentCard(appointment: AdminAppointmentDto) {
     AdminCard("${formatDate(appointment.date)} · ${appointment.time}") {
-        Text("Cliente: ${appointment.client?.name ?: "—"}", color = BladeTextPrimary)
-        Text("Barbero: ${appointment.barber?.name ?: "—"}", color = BladeTextSecondary)
+        Text(stringResource(R.string.admin_workflow_client_name, appointment.client?.name ?: "—"), color = BladeTextPrimary)
+        Text(stringResource(R.string.barber_label, appointment.barber?.name ?: "—"), color = BladeTextSecondary)
         Text(
-            "Servicios: ${appointment.services.joinToString { it.name }.ifBlank { "Sin servicios" }}",
+            stringResource(
+                R.string.workflow_services,
+                appointment.services.joinToString { it.name }.ifBlank {
+                    stringResource(R.string.admin_workflow_no_services)
+                }
+            ),
             color = BladeTextSecondary
         )
         Text(
-            "Duración: ${appointment.durationMinutes} min · Total: ${formatMoney(appointment.total)}",
+            stringResource(
+                R.string.admin_workflow_duration_total,
+                appointment.durationMinutes,
+                formatMoney(appointment.total)
+            ),
             color = BladeTextPrimary
         )
-        Text("Estado: ${appointmentStatusLabel(appointment.status)}", color = BladeTextSecondary)
+        Text(stringResource(R.string.workflow_appointment_status, appointmentStatusLabel(appointment.status)), color = BladeTextSecondary)
     }
 }
 
 @Composable
 private fun AdminField(label: String, value: String, onChange: (String) -> Unit) {
-    val isPassword = label.contains("contraseña", ignoreCase = true)
+    val isPassword = label.contains("contraseña", ignoreCase = true) ||
+        label.contains("password", ignoreCase = true)
     OutlinedTextField(
         value,
         onChange,
@@ -1269,14 +1361,15 @@ private fun AdminField(label: String, value: String, onChange: (String) -> Unit)
 @Composable
 private fun AdminWeekdayField(label: String, value: String, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ${scheduleDayLabel(value)}")
+            Text(stringResource(R.string.admin_workflow_field_value, label, scheduleDayLabel(value, context)))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             scheduleDays.forEach { day ->
                 DropdownMenuItem(
-                    text = { Text(scheduleDayLabel(day)) },
+                    text = { Text(scheduleDayLabel(day, context)) },
                     onClick = {
                         onChange(day)
                         expanded = false
@@ -1291,11 +1384,12 @@ private fun AdminWeekdayField(label: String, value: String, onChange: (String) -
 private fun AdminRows(value: Any?) {
     val rows = value.asRows()
     if (rows.isEmpty()) {
-        Text("Sin registros.", color = BladeTextSecondary)
+        Text(stringResource(R.string.admin_workflow_no_records), color = BladeTextSecondary)
         return
     }
     rows.forEach { row ->
-        val title = row["name"]?.toString() ?: row["date"]?.toString() ?: row["appointment_date"]?.toString() ?: "Registro"
+        val title = row["name"]?.toString() ?: row["date"]?.toString()
+            ?: row["appointment_date"]?.toString() ?: stringResource(R.string.workflow_information)
         AdminCard(title) { AdminData(row) }
     }
 }
@@ -1303,7 +1397,11 @@ private fun AdminRows(value: Any?) {
 @Composable
 private fun AdminData(row: Map<*, *>) {
     row.entries.filter { it.key.toString() !in setOf("password_hash", "id") }.forEach { (key, value) ->
-        Text("${key.toString().replace('_', ' ')}: ${value ?: "—"}", color = BladeTextSecondary, fontSize = 12.sp)
+        Text(
+            "${localizedDataFieldLabel(key.toString())}: ${value ?: "—"}",
+            color = BladeTextSecondary,
+            fontSize = 12.sp
+        )
     }
 }
 
@@ -1327,15 +1425,15 @@ private fun monthStartDate(): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
 }
 
-private fun scheduleDayLabel(day: String): String = when (day) {
-    "monday" -> "Lunes"
-    "tuesday" -> "Martes"
-    "wednesday" -> "Miércoles"
-    "thursday" -> "Jueves"
-    "friday" -> "Viernes"
-    "saturday" -> "Sábado"
-    "sunday" -> "Domingo"
-    else -> "Seleccionar día"
+private fun scheduleDayLabel(day: String, context: android.content.Context): String = when (day) {
+    "monday" -> context.getString(R.string.day_monday)
+    "tuesday" -> context.getString(R.string.day_tuesday)
+    "wednesday" -> context.getString(R.string.day_wednesday)
+    "thursday" -> context.getString(R.string.day_thursday)
+    "friday" -> context.getString(R.string.day_friday)
+    "saturday" -> context.getString(R.string.day_saturday)
+    "sunday" -> context.getString(R.string.day_sunday)
+    else -> context.getString(R.string.admin_workflow_select_day)
 }
 
 private fun todayUtcMillis(): Long {
@@ -1364,10 +1462,12 @@ private fun formatIsoDate(millis: Long): String =
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(millis))
 
+@Composable
 private fun formatDate(value: String?): String {
-    if (value.isNullOrBlank()) return "Sin fecha"
+    if (value.isNullOrBlank()) return stringResource(R.string.admin_workflow_no_date)
     val millis = parseDateMillis(value) ?: return value
-    return SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es-CO")).apply {
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    return SimpleDateFormat("d MMM yyyy", locale).apply {
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(millis))
 }
@@ -1386,32 +1486,62 @@ private fun parseDateTimeMillis(value: String): Long? {
 private fun formatIsoDateTime(date: Date): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(date)
 
+@Composable
 private fun formatDateTime(value: String?): String {
-    if (value.isNullOrBlank()) return "Sin fecha"
+    if (value.isNullOrBlank()) return stringResource(R.string.admin_workflow_no_date)
     val millis = parseDateTimeMillis(value) ?: return value
-    return SimpleDateFormat("d MMM yyyy, HH:mm", Locale.forLanguageTag("es-CO")).format(Date(millis))
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    return SimpleDateFormat("d MMM yyyy, HH:mm", locale).format(Date(millis))
 }
 
+@Composable
 private fun formatMoney(value: Double): String =
-    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CO")).apply {
+    NumberFormat.getCurrencyInstance(LocalContext.current.resources.configuration.locales[0]).apply {
+        currency = java.util.Currency.getInstance("COP")
         minimumFractionDigits = 0
         maximumFractionDigits = 0
     }.format(value)
 
-private fun appointmentStatusLabel(status: String): String = when (status) {
-    "pending" -> "Pendiente"
-    "confirmed" -> "Confirmada"
-    "completed" -> "Completada"
-    "cancelled" -> "Cancelada"
-    else -> status.replaceFirstChar { it.uppercase() }
-}
+@Composable
+private fun appointmentStatusLabel(status: String?): String = stringResource(
+    when (status) {
+        "pending" -> R.string.appointment_status_pending
+        "confirmed" -> R.string.appointment_status_confirmed
+        "completed" -> R.string.appointment_status_done
+        "cancelled" -> R.string.appointment_status_cancelled
+        else -> R.string.workflow_unknown_status
+    }
+)
 
-private fun movementTypeLabel(type: String): String = when (type) {
-    "stock_in" -> "Entrada"
-    "stock_out" -> "Salida"
-    "adjustment" -> "Ajuste"
-    else -> type.replace('_', ' ').replaceFirstChar { it.uppercase() }
-}
+@Composable
+private fun movementTypeLabel(type: String): String = stringResource(
+    when (type) {
+        "stock_in" -> R.string.admin_workflow_stock_in
+        "stock_out" -> R.string.admin_workflow_stock_out
+        "adjustment" -> R.string.admin_workflow_adjustment
+        else -> R.string.workflow_unknown_status
+    }
+)
+
+@Composable
+private fun noticeTypeLabel(type: String?): String = stringResource(
+    when (type) {
+        "no_show" -> R.string.workflow_notice_no_show
+        "advance_cancellation" -> R.string.workflow_notice_advance_cancellation
+        "other" -> R.string.workflow_notice_other
+        else -> R.string.workflow_notice_fallback
+    }
+)
+
+@Composable
+private fun noticeStatusLabel(status: String?): String = stringResource(
+    when (status) {
+        "pending" -> R.string.pending
+        "approved" -> R.string.workflow_approved
+        "rejected" -> R.string.workflow_rejected
+        else -> R.string.workflow_unknown_status
+    }
+)
 
 private val scheduleDays = listOf(
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"

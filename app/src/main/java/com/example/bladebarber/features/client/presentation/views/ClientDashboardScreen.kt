@@ -30,6 +30,7 @@ import com.example.bladebarber.features.client.presentation.state.ClientDashboar
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import kotlinx.coroutines.launch
 
 data class NavItem(val id: String, val titleResId: Int, val icon: ImageVector, val badge: String? = null)
@@ -232,13 +233,13 @@ fun ClientDashboardScreen(
                             workflowViewModel.dismissBadgeError()
                             dismissedDashboardError = dashboardState.errorMessage
                         },
-                        title = { Text("No se pudo cargar la información") },
-                        text = { Text(message) },
+                        title = { Text(stringResource(R.string.workflow_load_error_title)) },
+                        text = { Text(localizedWorkflowMessage(message)) },
                         confirmButton = {
                             TextButton(onClick = {
                                 workflowViewModel.dismissBadgeError()
                                 dismissedDashboardError = dashboardState.errorMessage
-                            }) { Text("Entendido") }
+                            }) { Text(stringResource(R.string.workflow_acknowledge)) }
                         }
                     )
                 }

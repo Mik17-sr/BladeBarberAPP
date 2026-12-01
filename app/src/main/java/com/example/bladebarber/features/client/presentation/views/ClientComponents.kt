@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.*
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -48,13 +49,13 @@ fun ClientDashboardSummaryCard(
             color = BladeTextSecondary,
             fontSize = 12.sp
         )
-        if (serviceNames.isNotEmpty()) SectionCard("Servicios disponibles") {
+        if (serviceNames.isNotEmpty()) SectionCard(stringResource(R.string.services_available_list)) {
             serviceNames.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
         }
-        if (barberNames.isNotEmpty()) SectionCard("Barberos") {
+        if (barberNames.isNotEmpty()) SectionCard(stringResource(R.string.nav_our_barbers)) {
             Text(barberNames.joinToString(" · "), color = BladeTextPrimary)
         }
-        if (appointmentRows.isNotEmpty()) SectionCard("Mis citas") {
+        if (appointmentRows.isNotEmpty()) SectionCard(stringResource(R.string.nav_my_appointments)) {
             appointmentRows.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
         }
     }
@@ -62,11 +63,7 @@ fun ClientDashboardSummaryCard(
 
 @Composable
 fun DashboardErrorBanner(message: String) {
-    val localizedMessage = when (message) {
-        "No fue posible conectar con el servidor." -> stringResource(R.string.error_network)
-        "Ocurrió un error inesperado." -> stringResource(R.string.error_unexpected)
-        else -> message
-    }
+    val localizedMessage = localizedWorkflowMessage(message)
     Text(
         text = localizedMessage,
         color = BladeError,

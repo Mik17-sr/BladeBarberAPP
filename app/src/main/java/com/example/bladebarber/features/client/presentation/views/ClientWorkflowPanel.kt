@@ -45,6 +45,8 @@ import com.example.bladebarber.features.client.presentation.viewmodels.ClientWor
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import com.example.bladebarber.features.shared.presentation.views.localizedDataFieldLabel
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -86,10 +88,12 @@ fun ClientWorkflowPanel(
     error?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::dismissError,
-            title = { Text("No se pudo completar") },
-            text = { Text(message) },
+            title = { Text(stringResource(R.string.workflow_error_title)) },
+            text = { Text(localizedWorkflowMessage(message)) },
             confirmButton = {
-                TextButton(onClick = viewModel::dismissError) { Text("Entendido") }
+                TextButton(onClick = viewModel::dismissError) {
+                    Text(stringResource(R.string.workflow_acknowledge))
+                }
             }
         )
     }
@@ -125,12 +129,12 @@ fun ClientWorkflowPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        notice?.let { Text(it, color = BladeSuccess, fontSize = 13.sp) }
+        notice?.let { Text(localizedWorkflowMessage(it), color = BladeSuccess, fontSize = 13.sp) }
 
         when (panel) {
             "welcome" -> {
                 val summary = dashboard
-                Text("Hola, $clientName", color = BladeTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.client_hello, clientName), color = BladeTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 summary?.appointments?.filter { it.status == "pending" || it.status == "confirmed" }
                     ?.take(3)?.forEach {
                         AppointmentCard(
@@ -139,25 +143,31 @@ fun ClientWorkflowPanel(
                         )
                     }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onNavigate("agenda") }, modifier = Modifier.weight(1f)) { Text("Reservar cita") }
-                    OutlinedButton(onClick = { onNavigate("mis-citas") }, modifier = Modifier.weight(1f)) { Text("Mis citas") }
+                    Button(onClick = { onNavigate("agenda") }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nav_book_appointment))
+                    }
+                    OutlinedButton(onClick = { onNavigate("mis-citas") }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nav_my_appointments))
+                    }
                 }
             }
             "profile-view" -> {
                 val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
-                SectionCard("Mi perfil") {
-                    Text("Nombre: ${user?.get("name")?.toString().orEmpty()}", color = BladeTextPrimary)
-                    Text("Usuario: ${user?.get("username")?.toString().orEmpty()}", color = BladeTextPrimary)
-                    Text("Correo: ${user?.get("email")?.toString().orEmpty()}", color = BladeTextPrimary)
-                    Text("Teléfono: ${user?.get("phone") ?: "Sin registrar"}", color = BladeTextPrimary)
-                    Button(onClick = { onNavigate("profile-edit") }, modifier = Modifier.fillMaxWidth()) { Text("Editar perfil") }
+                SectionCard(stringResource(R.string.nav_my_profile)) {
+                    Text("${stringResource(R.string.workflow_name)}: ${user?.get("name")?.toString().orEmpty()}", color = BladeTextPrimary)
+                    Text("${stringResource(R.string.workflow_username)}: ${user?.get("username")?.toString().orEmpty()}", color = BladeTextPrimary)
+                    Text("${stringResource(R.string.workflow_email)}: ${user?.get("email")?.toString().orEmpty()}", color = BladeTextPrimary)
+                    Text("${stringResource(R.string.workflow_phone)}: ${user?.get("phone") ?: stringResource(R.string.workflow_missing_phone)}", color = BladeTextPrimary)
+                    Button(onClick = { onNavigate("profile-edit") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.edit_profile))
+                    }
                 }
             }
-            "profile-edit" -> SectionCard("Editar perfil") {
-                FormField("Nombre", profileName) { profileName = it }
-                FormField("Usuario", profileUsername) { profileUsername = it }
-                FormField("Correo electrónico", profileEmail) { profileEmail = it }
-                FormField("Teléfono", profilePhone) { profilePhone = it }
+            "profile-edit" -> SectionCard(stringResource(R.string.edit_profile)) {
+                FormField(stringResource(R.string.workflow_name), profileName) { profileName = it }
+                FormField(stringResource(R.string.workflow_username), profileUsername) { profileUsername = it }
+                FormField(stringResource(R.string.workflow_email), profileEmail) { profileEmail = it }
+                FormField(stringResource(R.string.workflow_phone), profilePhone) { profilePhone = it }
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -173,12 +183,12 @@ fun ClientWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Guardar perfil") }
+                ) { Text(stringResource(R.string.save_profile)) }
             }
-            "change-pass" -> SectionCard("Cambiar contraseña") {
-                FormField("Contraseña actual", currentPassword) { currentPassword = it }
-                FormField("Nueva contraseña (mínimo 8 caracteres)", newPassword) { newPassword = it }
-                FormField("Confirmar contraseña", passwordConfirmation) { passwordConfirmation = it }
+            "change-pass" -> SectionCard(stringResource(R.string.change_password)) {
+                FormField(stringResource(R.string.profile_current_password), currentPassword) { currentPassword = it }
+                FormField(stringResource(R.string.workflow_password_minimum), newPassword) { newPassword = it }
+                FormField(stringResource(R.string.profile_confirm_password), passwordConfirmation) { passwordConfirmation = it }
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -195,7 +205,7 @@ fun ClientWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Actualizar contraseña") }
+                ) { Text(stringResource(R.string.update_password)) }
             }
             "agenda" -> AppointmentBookingPanel(
                 dashboard = dashboard,
@@ -253,17 +263,17 @@ fun ClientWorkflowPanel(
                     }
                 }
                 selectedAppointmentId?.let { id ->
-                    SectionCard("Calificar cita #$id") {
-                        FormField("Calificación de la cita (1-5)", appointmentRating) { appointmentRating = it }
-                        FormField("Calificación del servicio (1-5)", serviceRating) { serviceRating = it }
-                        FormField("Calificación del resultado (1-5)", resultRating) { resultRating = it }
-                        FormField("Comentario", reviewNotes) { reviewNotes = it }
+                    SectionCard(stringResource(R.string.workflow_review_title, id)) {
+                        FormField(stringResource(R.string.workflow_review_appointment_rating), appointmentRating) { appointmentRating = it }
+                        FormField(stringResource(R.string.workflow_review_service_rating), serviceRating) { serviceRating = it }
+                        FormField(stringResource(R.string.workflow_review_result_rating), resultRating) { resultRating = it }
+                        FormField(stringResource(R.string.workflow_comment), reviewNotes) { reviewNotes = it }
                         Button(onClick = {
                             val appointmentScore = appointmentRating.toIntOrNull()
                             val serviceScore = serviceRating.toIntOrNull()
                             val resultScore = resultRating.toIntOrNull()
                             if (appointmentScore !in 1..5 || serviceScore !in 1..5 || resultScore !in 1..5) {
-                                viewModel.showError("Las calificaciones deben estar entre 1 y 5.")
+                                viewModel.showError(context.getString(R.string.workflow_review_invalid))
                             } else perform(
                                 ClientWorkflowAction.SubmitReview(
                                     id,
@@ -275,7 +285,9 @@ fun ClientWorkflowPanel(
                                     )
                                 )
                             )
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Enviar reseña") }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.workflow_submit_review))
+                        }
                     }
                 }
             }
@@ -284,17 +296,17 @@ fun ClientWorkflowPanel(
                 val barbers = dashboard?.barbers.orEmpty()
                 barbers.forEach { barber ->
                     SectionCard(barber.user.name) {
-                        Text("Barbero #${barber.id}", color = BladeTextSecondary)
+                        Text(stringResource(R.string.workflow_barber_id, barber.id), color = BladeTextSecondary)
                         Button(
                             onClick = { viewModel.loadBarberReviews(barber.id) },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Ver reseñas") }
+                        ) { Text(stringResource(R.string.reviews)) }
                     }
                 }
                 if (!loading && barbers.isEmpty()) {
-                    SectionCard("Nuestros barberos") {
+                    SectionCard(stringResource(R.string.our_barbers_upper)) {
                         Text(
-                            "No hay barberos disponibles en este momento.",
+                            stringResource(R.string.workflow_no_barbers),
                             color = BladeTextSecondary
                         )
                     }
@@ -317,19 +329,21 @@ fun ClientWorkflowPanel(
                                 postContent = post["content"]?.toString().orEmpty()
                                 selectedPostImage = null
                                 onNavigate("publicar")
-                            }, modifier = Modifier.weight(1f)) { Text("Editar") }
+                            }, modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.workflow_edit))
+                            }
                             OutlinedButton(
                                 onClick = { perform(ClientWorkflowAction.DeletePost(id)) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Eliminar")
+                                Text(stringResource(R.string.workflow_delete))
                             }
                         }
                     }
                 }
             }
-            "publicar" -> SectionCard("Publicar en la comunidad") {
-                FormField("Escribe tu publicación", postContent) { postContent = it }
+            "publicar" -> SectionCard(stringResource(R.string.workflow_publish_community)) {
+                FormField(stringResource(R.string.share_prompt_upper), postContent) { postContent = it }
                 PostImagePicker(selectedPostImage) { selectedPostImage = it }
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
@@ -346,7 +360,13 @@ fun ClientWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (editingPostId == null) "Publicar" else "Guardar cambios") }
+                ) {
+                    Text(
+                        stringResource(
+                            if (editingPostId == null) R.string.publish else R.string.save_changes
+                        )
+                    )
+                }
             }
             "promociones" -> DataList(data)
             "juegos" -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -371,11 +391,30 @@ fun ClientWorkflowPanel(
             }
             "fidelidad" -> {
                 val loyalty = data as? Map<*, *>
-                SectionCard("Mi tarjeta de fidelidad") {
-                    Text("Visitas: ${loyalty?.get("visits") ?: 0} / ${loyalty?.get("threshold") ?: 0}", color = BladeTextPrimary)
-                    Text("Beneficio: ${loyalty?.get("description") ?: "Sin beneficio configurado"}", color = BladeTextSecondary)
-                    Text("Progreso: ${loyalty?.get("percentage") ?: 0}%", color = BladeTextPrimary)
-                    Text("Beneficio activo: ${loyalty?.get("benefit_active") ?: false}", color = BladeTextPrimary)
+                SectionCard(stringResource(R.string.loyalty_card_upper)) {
+                    Text(
+                        stringResource(
+                            R.string.workflow_loyalty_visits,
+                            loyalty?.get("visits") ?: 0,
+                            loyalty?.get("threshold") ?: 0
+                        ),
+                        color = BladeTextPrimary
+                    )
+                    Text(
+                        stringResource(
+                            R.string.workflow_loyalty_benefit,
+                            loyalty?.get("description") ?: stringResource(R.string.workflow_missing_phone)
+                        ),
+                        color = BladeTextSecondary
+                    )
+                    Text(
+                        stringResource(R.string.workflow_loyalty_progress, loyalty?.get("percentage") ?: 0),
+                        color = BladeTextPrimary
+                    )
+                    Text(
+                        stringResource(R.string.workflow_loyalty_active, loyalty?.get("benefit_active") ?: false),
+                        color = BladeTextPrimary
+                    )
                 }
             }
             "notificaciones" -> {
@@ -384,13 +423,13 @@ fun ClientWorkflowPanel(
                     enabled = !busy,
                     onClick = { perform(ClientWorkflowAction.MarkAllNotificationsRead) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Marcar todas como leídas") }
+                ) { Text(stringResource(R.string.mark_all_read)) }
                 DataList(notifications, onItemClick = { row ->
                     val id = (row["id"] as? Number)?.toInt()
                     if (id != null) perform(ClientWorkflowAction.MarkNotificationRead(id))
                 })
             }
-            else -> Text("Sección no disponible.", color = BladeTextSecondary)
+            else -> Text(stringResource(R.string.workflow_section_unavailable), color = BladeTextSecondary)
         }
     }
 }
@@ -403,8 +442,17 @@ private fun AppointmentCard(
     onReschedule: (() -> Unit)? = null
 ) {
     SectionCard("${appointment.date} · ${appointment.time}") {
-        Text("Barbero: ${appointment.barber?.name ?: "No asignado"}", color = BladeTextPrimary)
-        Text("Servicios: ${appointment.services.joinToString { it.name }}", color = BladeTextSecondary)
+        Text(
+            stringResource(
+                R.string.barber_label,
+                appointment.barber?.name ?: stringResource(R.string.workflow_unassigned_barber)
+            ),
+            color = BladeTextPrimary
+        )
+        Text(
+            stringResource(R.string.workflow_services, appointment.services.joinToString { it.name }),
+            color = BladeTextSecondary
+        )
         if (appointment.discount > 0) {
             Text(
                 stringResource(
@@ -416,30 +464,48 @@ private fun AppointmentCard(
             )
         }
         Text(
-            stringResource(R.string.appointment_total_status, appointment.total, appointment.status),
+            stringResource(
+                R.string.appointment_total_status,
+                appointment.total,
+                appointmentStatusLabel(appointment.status)
+            ),
             color = BladeTextPrimary
         )
         if (appointment.status == "pending" || appointment.status == "confirmed") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                onCancel?.let { OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) { Text("Cancelar") } }
-                onReschedule?.let { OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) { Text("Reprogramar") } }
+                onCancel?.let {
+                    OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+                onReschedule?.let {
+                    OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.workflow_reschedule))
+                    }
+                }
             }
         }
         if (appointment.status == "completed") {
-            onReview?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Calificar") } }
+            onReview?.let {
+                OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.workflow_rate))
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun FormField(label: String, value: String, onValueChange: (String) -> Unit) {
-    val isPassword = label.contains("contraseña", ignoreCase = true)
+    val isPassword = label.contains("contraseña", ignoreCase = true) ||
+        label.contains("password", ignoreCase = true)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
-        singleLine = label != "Escribe tu publicación" && label != "Comentario",
+        singleLine = label != stringResource(R.string.share_prompt_upper) &&
+            label != stringResource(R.string.workflow_comment),
         visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = if (isPassword) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default
     )
@@ -450,19 +516,35 @@ private fun DataList(value: Any?, onItemClick: ((Map<*, *>) -> Unit)? = null) {
     val rows = value as? List<*> ?: return
     rows.forEach { row ->
         val values = row as? Map<*, *>
-        SectionCard(values?.get("name")?.toString() ?: values?.get("message")?.toString() ?: "Información") {
+        SectionCard(
+            values?.get("name")?.toString()
+                ?: values?.get("message")?.toString()
+                ?: stringResource(R.string.workflow_information)
+        ) {
             if (values == null) Text(row.toString(), color = BladeTextPrimary)
             else {
                 values.entries.filter { it.key.toString() != "id" }.forEach { (key, item) ->
-                    Text("${key.toString().replace('_', ' ')}: ${item ?: "—"}", color = BladeTextSecondary)
+                    Text("${localizedDataFieldLabel(key.toString())}: ${item ?: "—"}", color = BladeTextSecondary)
                 }
+
                 if (onItemClick != null) {
                     Spacer(Modifier.height(4.dp))
                     OutlinedButton(onClick = { onItemClick(values) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Marcar como leída")
+                        Text(stringResource(R.string.workflow_mark_read))
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun appointmentStatusLabel(status: String): String = stringResource(
+    when (status) {
+        "pending" -> R.string.appointment_status_pending
+        "confirmed" -> R.string.appointment_status_confirmed
+        "completed" -> R.string.appointment_status_done
+        "cancelled" -> R.string.appointment_status_cancelled
+        else -> R.string.workflow_unknown_status
+    }
+)

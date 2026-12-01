@@ -46,10 +46,11 @@ private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarberDashboardScreen(
-    barberName: String = "Barbero",
+    barberName: String? = null,
     viewModel: BarberWorkflowViewModel,
     onLogout: () -> Unit
 ) {
+    val displayedBarberName = barberName ?: stringResource(R.string.barber)
     var section by remember { mutableStateOf(BarberSection.Today) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -73,14 +74,14 @@ fun BarberDashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                barberName.firstOrNull()?.uppercase() ?: "B",
+                                displayedBarberName.firstOrNull()?.uppercase() ?: "B",
                                 color = Color.Black,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(barberName, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(displayedBarberName, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(stringResource(R.string.barber_panel_title), color = BladeGold, fontSize = 12.sp)
                         }
                     }
@@ -168,7 +169,7 @@ fun BarberDashboardScreen(
                     BarberSection.EditProfile,
                     BarberSection.Password -> BarberWorkflowPanel(
                         section = section.name,
-                        barberName = barberName,
+                        barberName = displayedBarberName,
                         viewModel = viewModel
                     )
                 }

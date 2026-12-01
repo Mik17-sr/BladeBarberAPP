@@ -54,12 +54,16 @@ fun ForgotPasswordScreen(
             AuthFeedback(successMessage, isSuccess = true)
             AuthTextField(email, { email = it }, stringResource(R.string.auth_registered_email))
             if (instructionsSent && !resetComplete) {
-                AuthTextField(token, { token = it }, "Código recibido por correo")
-                AuthTextField(password, { password = it }, "Nueva contraseña", isPassword = true)
-                AuthTextField(confirmation, { confirmation = it }, "Confirmar contraseña", isPassword = true)
-                AuthSubmitButton("Cambiar contraseña", isLoading) { onReset(email, token, password, confirmation) }
+                AuthTextField(token, { token = it }, stringResource(R.string.workflow_reset_token))
+                AuthTextField(password, { password = it }, stringResource(R.string.profile_new_password), isPassword = true)
+                AuthTextField(confirmation, { confirmation = it }, stringResource(R.string.auth_confirm_password), isPassword = true)
+                AuthSubmitButton(stringResource(R.string.change_password), isLoading) {
+                    onReset(email, token, password, confirmation)
+                }
             } else if (resetComplete) {
-                TextButton(onClick = onNavigateLogin) { Text("Ir a iniciar sesión", color = BladeTextSecondary) }
+                TextButton(onClick = onNavigateLogin) {
+                    Text(stringResource(R.string.workflow_go_to_login), color = BladeTextSecondary)
+                }
             } else {
                 AuthSubmitButton(stringResource(R.string.auth_send_instructions), isLoading) {
                     if (email.contains("@")) {

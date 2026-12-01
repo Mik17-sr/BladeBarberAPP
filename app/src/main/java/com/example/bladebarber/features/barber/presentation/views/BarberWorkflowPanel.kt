@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +35,8 @@ import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowAction
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
+import com.example.bladebarber.R
 
 @Composable
 fun BarberWorkflowPanel(
@@ -46,6 +50,7 @@ fun BarberWorkflowPanel(
     val busy = uiState.isBusy
     val error = uiState.errorMessage
     val message = uiState.message
+    val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -99,31 +104,36 @@ fun BarberWorkflowPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = BladeError, fontSize = 13.sp) }
-        message?.let { Text(it, color = BladeSuccess, fontSize = 13.sp) }
+        error?.let { Text(localizedWorkflowMessage(it), color = BladeError, fontSize = 13.sp) }
+        message?.let { Text(localizedWorkflowMessage(it), color = BladeSuccess, fontSize = 13.sp) }
 
         when (section) {
             "Today", "Appointments" -> {
                 val dashboard = data as? Map<*, *>
                 Text(
-                    "Hola, $barberName · ${dashboard?.get("appointments_today_count") ?: 0} citas hoy",
+                    stringResource(
+                        R.string.workflow_barber_greeting,
+                        barberName,
+                        dashboard?.get("appointments_today_count") ?: 0
+                    ),
                     color = BladeTextPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 val rows = dashboard?.get("appointments_today").asMapList()
-                if (rows.isEmpty()) Text("No hay citas para hoy.", color = BladeTextSecondary)
+                if (rows.isEmpty()) Text(stringResource(R.string.no_appointments_today), color = BladeTextSecondary)
                 rows.forEach { appointment ->
                     val id = appointment["appointment_id"].asInt() ?: return@forEach
                     val status = appointment["status"]?.toString()
                     BarberCard {
                         Text(
-                            "${appointment["appointment_time"] ?: ""} · ${status ?: ""}",
+                            "${appointment["appointment_time"] ?: ""} · ${if (status == null) "" else appointmentStatusLabel(status)}",
                             color = BladeTextPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            (appointment["client"] as? Map<*, *>)?.get("name")?.toString() ?: "Cliente",
+                            (appointment["client"] as? Map<*, *>)?.get("name")?.toString()
+                                ?: stringResource(R.string.barber_queue_client_fallback),
                             color = BladeTextSecondary
                         )
                         Text(
@@ -137,20 +147,20 @@ fun BarberWorkflowPanel(
                                         enabled = !busy,
                                         onClick = { perform(BarberWorkflowAction.UpdateAppointmentStatus(id, "confirmed")) },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Confirmar") }
+                                    ) { Text(stringResource(R.string.workflow_confirm)) }
                                 }
                                 if (status == "confirmed" || status == "rescheduled") {
                                     Button(
                                         enabled = !busy,
                                         onClick = { perform(BarberWorkflowAction.CompleteAppointment(id)) },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Completar") }
+                                    ) { Text(stringResource(R.string.workflow_complete)) }
                                 }
                                 OutlinedButton(
                                     enabled = !busy,
                                     onClick = { perform(BarberWorkflowAction.CancelAppointment(id)) },
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Cancelar") }
+                                ) { Text(stringResource(R.string.cancel)) }
                             }
                             OutlinedButton(
                                 onClick = {
@@ -158,19 +168,19 @@ fun BarberWorkflowPanel(
                                     rescheduleDateTime = "${appointment["appointment_date"]}T${appointment["appointment_time"]}"
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Solicitar cambio de horario") }
+                            ) { Text(stringResource(R.string.workflow_request_schedule_change)) }
                         }
                     }
                 }
                 rescheduleId?.let { id ->
                     BarberCard {
-                        BarberField("Nueva fecha y hora (AAAA-MM-DDTHH:MM)", rescheduleDateTime) { rescheduleDateTime = it }
-                        BarberField("Motivo", rescheduleReason) { rescheduleReason = it }
+                        BarberField(stringResource(R.string.workflow_datetime_format_hint), rescheduleDateTime) { rescheduleDateTime = it }
+                        BarberField(stringResource(R.string.workflow_reason), rescheduleReason) { rescheduleReason = it }
                         Button(
                             enabled = !busy,
                             onClick = {
                                 if (rescheduleDateTime.isBlank() || rescheduleReason.isBlank()) {
-                                    viewModel.showError("Indica fecha, hora y motivo.")
+                                    viewModel.showError(context.getString(R.string.workflow_request_fields_required))
                                 } else perform(
                                     BarberWorkflowAction.RescheduleAppointment(
                                         id,
@@ -183,26 +193,37 @@ fun BarberWorkflowPanel(
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Enviar solicitud") }
+                        ) { Text(stringResource(R.string.workflow_submit_request)) }
                     }
                 }
             }
             "Team" -> {
-                Text("Equipo de barberos", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.barber_team), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 (data as? Map<*, *>)?.get("barbers").asMapList().forEach { barber ->
                     BarberCard {
                         Text(barber["name"]?.toString().orEmpty(), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
-                        Text(barber["specialty"]?.toString() ?: "Sin especialidad", color = BladeTextSecondary)
-                        Text("Citas completadas: ${barber["completed_appointments"] ?: 0}", color = BladeTextSecondary)
+                        Text(barber["specialty"]?.toString() ?: stringResource(R.string.workflow_no_specialty), color = BladeTextSecondary)
+                        Text(
+                            stringResource(R.string.workflow_completed_count, barber["completed_appointments"] ?: 0),
+                            color = BladeTextSecondary
+                        )
                     }
                 }
             }
             "Schedule" -> {
                 val schedule = data as? Map<*, *>
-                Text("Horario semanal", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.weekly_schedule_header), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 schedule?.get("weekly_schedule").asMapList().forEach { row ->
                     BarberCard {
-                        Text("Día ${row["weekday"]}: ${row["start_time"]} – ${row["end_time"]}", color = BladeTextPrimary)
+                        Text(
+                            stringResource(
+                                R.string.workflow_weekday_hours,
+                                row["weekday"].toString(),
+                                row["start_time"].toString(),
+                                row["end_time"].toString()
+                            ),
+                            color = BladeTextPrimary
+                        )
                     }
                 }
                 (schedule?.get("appointments_for_day")).asMapList().forEach { AppointmentSummary(it) }
@@ -210,36 +231,53 @@ fun BarberWorkflowPanel(
             "Shop" -> {
                 val shop = data as? Map<*, *>
                 BarberCard {
-                    Text(shop?.get("business_name")?.toString() ?: "Barbería", color = BladeTextPrimary, fontWeight = FontWeight.Bold)
-                    Text("Horario: ${shop?.get("opening_time") ?: "—"} – ${shop?.get("closing_time") ?: "—"}", color = BladeTextSecondary)
-                    Text(if (shop?.get("is_open") == true) "Abierta" else "Cerrada", color = BladeTextPrimary)
-                    Text("El horario y estado de la barbería los administra el administrador.", color = BladeTextSecondary)
+                    Text(shop?.get("business_name")?.toString() ?: stringResource(R.string.barber), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(
+                            R.string.workflow_opening_hours,
+                            shop?.get("opening_time") ?: "—",
+                            shop?.get("closing_time") ?: "—"
+                        ),
+                        color = BladeTextSecondary
+                    )
+                    Text(
+                        stringResource(if (shop?.get("is_open") == true) R.string.workflow_open_female else R.string.workflow_closed_female),
+                        color = BladeTextPrimary
+                    )
+                    Text(stringResource(R.string.admin_only_shop_change), color = BladeTextSecondary)
                 }
             }
             "Services", "ServiceNew" -> {
                 val services = (data as? Map<*, *>)?.get("services").asMapList()
-                Text("Servicios", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.barber_nav_services), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 services.forEach { service ->
                     BarberCard {
                         Text(service["name"]?.toString().orEmpty(), color = BladeTextPrimary, fontWeight = FontWeight.Bold)
-                        Text("${service["price"] ?: "—"} · ${service["duration_minutes"] ?: "—"} min", color = BladeTextSecondary)
+                        Text(
+                            stringResource(
+                                R.string.workflow_service_price_duration,
+                                service["price"] ?: "—",
+                                service["duration_minutes"] ?: "—"
+                            ),
+                            color = BladeTextSecondary
+                        )
                         service["description"]?.toString()?.takeIf(String::isNotBlank)?.let {
                             Text(it, color = BladeTextSecondary)
                         }
                     }
                 }
                 if (section == "ServiceNew") BarberCard {
-                    BarberField("Nombre", serviceName) { serviceName = it }
-                    BarberField("Descripción", serviceDescription) { serviceDescription = it }
-                    BarberField("Precio", servicePrice) { servicePrice = it }
-                    BarberField("Duración en minutos", serviceDuration) { serviceDuration = it }
+                    BarberField(stringResource(R.string.workflow_name), serviceName) { serviceName = it }
+                    BarberField(stringResource(R.string.field_description), serviceDescription) { serviceDescription = it }
+                    BarberField(stringResource(R.string.service_price), servicePrice) { servicePrice = it }
+                    BarberField(stringResource(R.string.service_duration), serviceDuration) { serviceDuration = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             val price = servicePrice.toDoubleOrNull()
                             val duration = serviceDuration.toIntOrNull()
                             if (serviceName.isBlank() || price == null || duration == null || duration < 1) {
-                                viewModel.showError("Completa un nombre, precio y duración válidos.")
+                                viewModel.showError(context.getString(R.string.workflow_service_invalid))
                             } else perform(
                                 BarberWorkflowAction.CreateService(
                                     mapOf(
@@ -252,22 +290,29 @@ fun BarberWorkflowPanel(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Crear servicio") }
+                    ) { Text(stringResource(R.string.workflow_create_service)) }
                 }
             }
             "Lunch" -> {
                 val schedule = data as? Map<*, *>
                 val lunch = schedule?.get("today_lunch_block") as? Map<*, *>
                 BarberCard {
-                    Text("Descanso", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    if (lunch != null) Text("Registrado: ${lunch["start_time"]} – ${lunch["end_time"]}", color = BladeTextSecondary)
-                    BarberField("Fecha (AAAA-MM-DD)", lunchDate) { lunchDate = it }
-                    BarberField("Hora de inicio (12:00 o 13:00)", lunchTime) { lunchTime = it }
+                    Text(stringResource(R.string.workflow_lunch_title), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (lunch != null) Text(
+                        stringResource(
+                            R.string.workflow_lunch_registered,
+                            lunch["start_time"] ?: "—",
+                            lunch["end_time"] ?: "—"
+                        ),
+                        color = BladeTextSecondary
+                    )
+                    BarberField(stringResource(R.string.workflow_date_format), lunchDate) { lunchDate = it }
+                    BarberField(stringResource(R.string.workflow_lunch_start_time), lunchTime) { lunchTime = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             if (lunchDate.isBlank() || lunchTime !in setOf("12:00", "13:00")) {
-                                viewModel.showError("Indica una fecha y una hora de inicio válida.")
+                                viewModel.showError(context.getString(R.string.workflow_lunch_invalid))
                             } else perform(
                                 BarberWorkflowAction.CreateLunchBlock(
                                     mapOf("date" to lunchDate, "start_time" to lunchTime)
@@ -275,30 +320,33 @@ fun BarberWorkflowPanel(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Registrar descanso") }
+                    ) { Text(stringResource(R.string.workflow_lunch_register)) }
                 }
             }
             "News" -> {
                 val notices = (data as? Map<*, *>)?.get("availability_notices").asMapList()
-                Text("Avisos de disponibilidad", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.availability_notices), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 notices.forEach { notice ->
                     BarberCard {
-                        Text("${notice["type"] ?: "Aviso"} · ${notice["status"] ?: ""}", color = BladeTextPrimary)
+                        Text(
+                            "${noticeTypeLabel(notice["type"]?.toString())} · ${noticeStatusLabel(notice["status"]?.toString())}",
+                            color = BladeTextPrimary
+                        )
                         Text(notice["reason"]?.toString().orEmpty(), color = BladeTextSecondary)
                     }
                 }
                 BarberCard {
-                    BarberField("Fecha (AAAA-MM-DD)", noticeDate) { noticeDate = it }
-                    BarberField("Tipo (no_show, advance_cancellation, other)", noticeType) { noticeType = it }
-                    BarberField("Motivo", noticeReason) { noticeReason = it }
-                    BarberField("Hora afectada (opcional, HH:MM)", affectedTime) { affectedTime = it }
+                    BarberField(stringResource(R.string.workflow_date_format), noticeDate) { noticeDate = it }
+                    BarberField(stringResource(R.string.workflow_notice_type), noticeType) { noticeType = it }
+                    BarberField(stringResource(R.string.workflow_reason), noticeReason) { noticeReason = it }
+                    BarberField(stringResource(R.string.workflow_affected_time), affectedTime) { affectedTime = it }
                     Button(
                         enabled = !busy,
                         onClick = {
                             if (noticeDate.isBlank() || noticeReason.isBlank() ||
                                 noticeType !in setOf("no_show", "advance_cancellation", "other")
                             ) {
-                                viewModel.showError("Completa fecha, motivo y un tipo de aviso válido.")
+                                viewModel.showError(context.getString(R.string.workflow_notice_invalid))
                             } else {
                                 val body = mutableMapOf("date" to noticeDate, "type" to noticeType, "reason" to noticeReason)
                                 if (affectedTime.isNotBlank()) body["affected_time"] = affectedTime
@@ -306,7 +354,7 @@ fun BarberWorkflowPanel(
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Enviar aviso") }
+                    ) { Text(stringResource(R.string.workflow_send_notice)) }
                 }
             }
             "History" -> {
@@ -316,9 +364,9 @@ fun BarberWorkflowPanel(
                     (stats?.get("appointment_count") as? Number)?.toInt() ?: 0
                 val totalRevenue = stats?.get("total_revenue") ?: "—"
                 BarberCard {
-                    Text("Historial de servicios", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Citas completadas: $completedAppointments", color = BladeTextSecondary)
-                    Text("Ingresos: $totalRevenue", color = BladeTextSecondary)
+                    Text(stringResource(R.string.workflow_history_title), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.workflow_completed_count, completedAppointments), color = BladeTextSecondary)
+                    Text(stringResource(R.string.workflow_income_value, totalRevenue), color = BladeTextSecondary)
                 }
                 history?.get("data").asMapList().forEach { AppointmentSummary(it) }
             }
@@ -328,28 +376,31 @@ fun BarberWorkflowPanel(
                     enabled = !busy,
                     onClick = { perform(BarberWorkflowAction.MarkAllNotificationsRead) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Marcar todas como leídas") }
+                ) { Text(stringResource(R.string.mark_all_read)) }
                 notifications.forEach { row ->
                     BarberCard {
                         Text(row["message"]?.toString().orEmpty(), color = BladeTextPrimary)
-                        Text(if (row["read"] == true) "Leída" else "Sin leer", color = BladeTextSecondary)
+                        Text(
+                            stringResource(if (row["read"] == true) R.string.workflow_notification_read else R.string.workflow_notification_unread),
+                            color = BladeTextSecondary
+                        )
                         val id = row["id"].asInt()
                         if (id != null && row["read"] != true) {
                             OutlinedButton(
                                 enabled = !busy,
                                 onClick = { perform(BarberWorkflowAction.MarkNotificationRead(id)) }
-                            ) { Text("Marcar leída") }
+                            ) { Text(stringResource(R.string.workflow_mark_read)) }
                         }
                     }
                 }
             }
             "EditProfile" -> BarberCard {
-                Text("Editar perfil", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                BarberField("Nombre", name) { name = it }
-                BarberField("Correo", email) { email = it }
-                BarberField("Teléfono", phone) { phone = it }
-                BarberField("Especialidad", specialty) { specialty = it }
-                BarberField("Descripción", bio) { bio = it }
+                Text(stringResource(R.string.edit_profile), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                BarberField(stringResource(R.string.workflow_name), name) { name = it }
+                BarberField(stringResource(R.string.workflow_email), email) { email = it }
+                BarberField(stringResource(R.string.workflow_phone), phone) { phone = it }
+                BarberField(stringResource(R.string.field_specialty), specialty) { specialty = it }
+                BarberField(stringResource(R.string.field_description), bio) { bio = it }
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -366,18 +417,18 @@ fun BarberWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Guardar perfil") }
+                ) { Text(stringResource(R.string.save_profile)) }
             }
             "Password" -> BarberCard {
-                Text("Cambiar contraseña", color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                BarberField("Contraseña actual", currentPassword) { currentPassword = it }
-                BarberField("Nueva contraseña", newPassword) { newPassword = it }
-                BarberField("Confirmar contraseña", confirmation) { confirmation = it }
+                Text(stringResource(R.string.change_password), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                BarberField(stringResource(R.string.profile_current_password), currentPassword) { currentPassword = it }
+                BarberField(stringResource(R.string.profile_new_password), newPassword) { newPassword = it }
+                BarberField(stringResource(R.string.profile_confirm_password), confirmation) { confirmation = it }
                 Button(
                     enabled = !busy,
                     onClick = {
                         if (newPassword.length < 8 || newPassword != confirmation) {
-                            viewModel.showError("La contraseña debe tener 8 caracteres y coincidir con la confirmación.")
+                            viewModel.showError(context.getString(R.string.workflow_password_invalid))
                         } else perform(
                             BarberWorkflowAction.UpdatePassword(
                                 mapOf(
@@ -389,7 +440,7 @@ fun BarberWorkflowPanel(
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Actualizar contraseña") }
+                ) { Text(stringResource(R.string.update_password)) }
             }
         }
     }
@@ -397,7 +448,8 @@ fun BarberWorkflowPanel(
 
 @Composable
 private fun BarberField(label: String, value: String, onChange: (String) -> Unit) {
-    val isPassword = label.contains("contraseña", ignoreCase = true)
+    val isPassword = label.contains("contraseña", ignoreCase = true) ||
+        label.contains("password", ignoreCase = true)
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -416,10 +468,49 @@ private fun AppointmentSummary(appointment: Map<*, *>) {
             color = BladeTextPrimary,
             fontWeight = FontWeight.Bold
         )
-        Text("Estado: ${appointment["status"] ?: "—"}", color = BladeTextSecondary)
-        Text((appointment["client"] as? Map<*, *>)?.get("name")?.toString() ?: "Cliente", color = BladeTextSecondary)
+        Text(
+            stringResource(R.string.workflow_appointment_status, appointmentStatusLabel(appointment["status"]?.toString())),
+            color = BladeTextSecondary
+        )
+        Text(
+            (appointment["client"] as? Map<*, *>)?.get("name")?.toString()
+                ?: stringResource(R.string.barber_queue_client_fallback),
+            color = BladeTextSecondary
+        )
     }
 }
+
+@Composable
+private fun appointmentStatusLabel(status: String?): String = stringResource(
+    when (status) {
+        "pending" -> R.string.appointment_status_pending
+        "confirmed" -> R.string.appointment_status_confirmed
+        "completed" -> R.string.appointment_status_done
+        "cancelled" -> R.string.appointment_status_cancelled
+        "rescheduled" -> R.string.workflow_status_rescheduled
+        else -> R.string.workflow_unknown_status
+    }
+)
+
+@Composable
+private fun noticeTypeLabel(type: String?): String = stringResource(
+    when (type) {
+        "no_show" -> R.string.workflow_notice_no_show
+        "advance_cancellation" -> R.string.workflow_notice_advance_cancellation
+        "other" -> R.string.workflow_notice_other
+        else -> R.string.workflow_notice_fallback
+    }
+)
+
+@Composable
+private fun noticeStatusLabel(status: String?): String = stringResource(
+    when (status) {
+        "pending" -> R.string.pending
+        "approved" -> R.string.workflow_approved
+        "rejected" -> R.string.workflow_rejected
+        else -> R.string.workflow_unknown_status
+    }
+)
 
 private fun Any?.asMapList(): List<Map<*, *>> =
     (this as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()

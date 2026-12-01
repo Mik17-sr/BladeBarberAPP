@@ -42,6 +42,7 @@ import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 
 @Composable
 fun AuthBackground(content: @Composable BoxScope.() -> Unit) {
@@ -128,20 +129,7 @@ fun AuthCard(
 @Composable
 fun AuthFeedback(message: String?, isSuccess: Boolean = false) {
     if (message == null) return
-    val localizedMessage = when (message) {
-        stringResource(R.string.validation_login_required) -> stringResource(R.string.validation_login_required)
-        stringResource(R.string.validation_register_required) -> stringResource(R.string.validation_register_required)
-        stringResource(R.string.validation_email) -> stringResource(R.string.validation_email)
-        "El teléfono debe tener al menos 7 caracteres." ->
-            stringResource(R.string.validation_phone_min_length, 7)
-        "La contraseña debe tener al menos 6 caracteres." ->
-            stringResource(R.string.validation_password_min_length, 6)
-        stringResource(R.string.validation_password_mismatch) -> stringResource(R.string.validation_password_mismatch)
-        stringResource(R.string.register_success) -> stringResource(R.string.register_success)
-        stringResource(R.string.error_network) -> stringResource(R.string.error_network)
-        stringResource(R.string.error_unexpected) -> stringResource(R.string.error_unexpected)
-        else -> message
-    }
+    val localizedMessage = localizedWorkflowMessage(message)
     val color = if (isSuccess) BladeSuccess else BladeError
     Surface(
         modifier = Modifier.fillMaxWidth(),

@@ -22,10 +22,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import com.example.bladebarber.BuildConfig
+import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeDarkBg
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import java.io.IOException
@@ -41,12 +43,16 @@ fun PostImagePicker(selectedImage: Uri?, onImageSelected: (Uri?) -> Unit) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(onClick = { picker.launch("image/*") }) {
-            Text(if (selectedImage == null) "Agregar foto" else "Cambiar foto")
+            Text(
+                stringResource(
+                    if (selectedImage == null) R.string.workflow_photo_add else R.string.workflow_photo_change
+                )
+            )
         }
         selectedImage?.let {
-            Text("Foto seleccionada", color = BladeTextSecondary, fontSize = 12.sp)
+            Text(stringResource(R.string.workflow_photo_selected), color = BladeTextSecondary, fontSize = 12.sp)
             OutlinedButton(onClick = { onImageSelected(null) }) {
-                Text("Quitar foto")
+                Text(stringResource(R.string.workflow_photo_remove))
             }
         }
     }
@@ -81,13 +87,13 @@ fun PostImage(path: String) {
     ) {
         val (loaded, bitmap) = imageState.value
         if (!loaded) {
-            Text("Cargando foto...", color = BladeTextSecondary, fontSize = 13.sp)
+            Text(stringResource(R.string.workflow_photo_loading), color = BladeTextSecondary, fontSize = 13.sp)
         } else if (bitmap == null) {
-            Text("No se pudo cargar la foto.", color = BladeTextSecondary, fontSize = 13.sp)
+            Text(stringResource(R.string.workflow_photo_load_error), color = BladeTextSecondary, fontSize = 13.sp)
         } else {
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = "Foto de la publicación",
+                contentDescription = stringResource(R.string.workflow_photo_description),
                 modifier = Modifier.fillMaxWidth(),
                 contentScale = ContentScale.Fit
             )

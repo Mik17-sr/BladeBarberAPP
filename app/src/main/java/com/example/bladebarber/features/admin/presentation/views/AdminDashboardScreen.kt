@@ -25,6 +25,7 @@ import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.main.LanguageSelector
 import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowViewModel
+import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
@@ -157,7 +158,13 @@ fun AdminDashboardScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(adminName, color = BladeTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text(user?.get("email")?.toString() ?: adminState?.profileError ?: "—", color = BladeTextSecondary, fontSize = 11.sp)
+                                val email = user?.get("email")?.toString()
+                                val profileError = adminState?.profileError
+                                Text(
+                                    email ?: if (profileError != null) localizedWorkflowMessage(profileError) else "—",
+                                    color = BladeTextSecondary,
+                                    fontSize = 11.sp
+                                )
                             }
                         }
                         IconButton(onClick = onLogout) {
