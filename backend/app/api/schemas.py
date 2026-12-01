@@ -31,6 +31,15 @@ class RegisterInput(InputModel):
         return self
 
 
+class BarberCreateInput(InputModel):
+    name: str = Field(min_length=1, max_length=120)
+    username: str = Field(min_length=1, max_length=50)
+    email: EmailStr
+    phone: str | None = Field(default=None, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+    schedules: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
 class PasswordResetInput(InputModel):
     email: EmailStr
     token: str = Field(min_length=10)

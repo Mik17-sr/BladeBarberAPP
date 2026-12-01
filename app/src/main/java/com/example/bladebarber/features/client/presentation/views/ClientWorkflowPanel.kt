@@ -1,5 +1,7 @@
 package com.example.bladebarber.features.client.presentation.views
 
+import android.net.Uri
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,12 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
@@ -42,6 +44,10 @@ import com.example.bladebarber.features.client.data.models.AppointmentDto
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
 import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
+import com.example.bladebarber.features.shared.presentation.views.PostImage
+import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -56,6 +62,7 @@ fun ClientWorkflowPanel(
     onPasswordChanged: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var data by remember(panel) { mutableStateOf<Any?>(null) }
     var dashboard by remember(panel) { mutableStateOf<ClientDashboardDto?>(null) }
     var loading by remember(panel) { mutableStateOf(true) }
@@ -79,10 +86,22 @@ fun ClientWorkflowPanel(
     var serviceRating by remember { mutableStateOf("5") }
     var resultRating by remember { mutableStateOf("5") }
     var editingPostId by remember { mutableStateOf<Int?>(null) }
+    var selectedPostImage by remember { mutableStateOf<Uri?>(null) }
 
     val errLoad = stringResource(R.string.error_load_info)
     val errComplete = stringResource(R.string.error_complete_operation)
     val msgSaved = stringResource(R.string.save_changes)
+
+    error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("No se pudo completar") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { error = null }) { Text("Entendido") }
+            }
+        )
+    }
 
     suspend fun reload() {
         loading = true
@@ -113,6 +132,8 @@ fun ClientWorkflowPanel(
                     data = dashboard
                 }
             }
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             error = exception.message ?: errLoad
         } finally {
@@ -130,6 +151,8 @@ fun ClientWorkflowPanel(
                 val message = (result as? Map<*, *>)?.get("message")?.toString()
                 notice = message ?: msgSaved
                 if (logOutAfter) onPasswordChanged() else reload()
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: Exception) {
                 error = exception.message ?: errComplete
             } finally {
@@ -145,7 +168,6 @@ fun ClientWorkflowPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = BladeError, fontSize = 13.sp) }
         notice?.let { Text(it, color = BladeSuccess, fontSize = 13.sp) }
 
         when (panel) {
@@ -239,6 +261,8 @@ fun ClientWorkflowPanel(
                                     api.reviewForm(appointment.id)
                                     selectedAppointmentId = appointment.id
                                     reschedulingAppointmentId = null
+                                } catch (exception: CancellationException) {
+                                    throw exception
                                 } catch (exception: Exception) {
                                     error = exception.message ?: "No se pudo abrir la reseña."
                                 }
@@ -302,18 +326,29 @@ fun ClientWorkflowPanel(
             }
             "fila" -> ClientQueuePanel(api = api, onNavigate = onNavigate)
             "barberos" -> {
-                dashboard?.barbers.orEmpty().forEach { barber ->
+                val barbers = dashboard?.barbers.orEmpty()
+                barbers.forEach { barber ->
                     SectionCard(barber.user.name) {
                         Text("Barbero #${barber.id}", color = BladeTextSecondary)
                         Button(onClick = {
                             scope.launch {
                                 try {
                                     data = api.barberReviews(barber.id)
+                                } catch (exception: CancellationException) {
+                                    throw exception
                                 } catch (exception: Exception) {
                                     error = exception.message ?: "No se pudieron cargar las reseñas."
                                 }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Ver reseñas") }
+                    }
+                }
+                if (!loading && barbers.isEmpty()) {
+                    SectionCard("Nuestros barberos") {
+                        Text(
+                            "No hay barberos disponibles en este momento.",
+                            color = BladeTextSecondary
+                        )
                     }
                 }
                 if (data is Map<*, *> && (data as Map<*, *>).containsKey("reviews")) {
@@ -325,10 +360,15 @@ fun ClientWorkflowPanel(
                     val id = (post["post_id"] as? Number)?.toInt()
                     SectionCard("${post["author"] ?: "BladeBarber"} · ${post["date"] ?: ""}") {
                         Text(post["content"]?.toString().orEmpty(), color = BladeTextPrimary)
+                        (post["images"] as? List<*>)?.filterIsInstance<String>()?.forEach { image ->
+                            PostImage(image)
+                        }
                         if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 editingPostId = id
                                 postContent = post["content"]?.toString().orEmpty()
+                                selectedPostImage = null
+                                onNavigate("publicar")
                             }, modifier = Modifier.weight(1f)) { Text("Editar") }
                             OutlinedButton(onClick = { perform { sharedApi.deletePost(id) } }, modifier = Modifier.weight(1f)) {
                                 Text("Eliminar")
@@ -339,14 +379,23 @@ fun ClientWorkflowPanel(
             }
             "publicar" -> SectionCard("Publicar en la comunidad") {
                 FormField("Escribe tu publicación", postContent) { postContent = it }
+                PostImagePicker(selectedPostImage) { selectedPostImage = it }
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
                     onClick = {
                         perform {
                             val body = postContent.toRequestBody("text/plain".toMediaType())
+                            val image = selectedPostImage?.let(context::createPostImagePart)
                             val postId = editingPostId
-                            if (postId == null) sharedApi.createPost(body)
-                            else sharedApi.updatePost(postId, body)
+                            val result = if (postId == null) {
+                                sharedApi.createPost(body, image)
+                            } else {
+                                sharedApi.updatePost(postId, body, image)
+                            }
+                            postContent = ""
+                            editingPostId = null
+                            selectedPostImage = null
+                            result
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

@@ -9,6 +9,16 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+data class CreateBarberRequest(
+    val name: String,
+    val username: String,
+    val email: String,
+    val phone: String?,
+    val password: String
+)
+
+data class CreateBarberResponse(val message: String)
+
 interface AdminApi {
     @GET("admin/dashboard")
     suspend fun dashboard(): Map<String, Any?>
@@ -23,7 +33,7 @@ interface AdminApi {
     suspend fun updatePassword(@Body body: Map<String, String>): Map<String, Any?>
 
     @POST("admin/barbers")
-    suspend fun createBarber(@Body body: Map<String, Any?>): Map<String, Any?>
+    suspend fun createBarber(@Body body: CreateBarberRequest): CreateBarberResponse
 
     @PATCH("admin/barbers/{id}/status")
     suspend fun toggleBarber(@Path("id") id: Int): Map<String, Any?>

@@ -3,8 +3,10 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.routes.shared import IMAGE_DIR
 from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.barber import router as barber_router
@@ -37,6 +39,11 @@ app.include_router(games_router)
 app.include_router(shared_router)
 app.include_router(barber_router)
 app.include_router(admin_router)
+app.mount(
+    "/publicaciones",
+    StaticFiles(directory=str(IMAGE_DIR), check_dir=False),
+    name="post_images",
+)
 
 
 @app.get("/health", tags=["System"])

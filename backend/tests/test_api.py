@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url, utc_now
 from app.core.config import Settings, settings
 from app.core.security import hash_password, hash_token
+from app.api.routes.shared import IMAGE_DIR
 from app.infrastructure.models import (
     Administrator,
     Appointment,
@@ -106,6 +107,116 @@ def create_barber_and_login(client: TestClient, username: str) -> tuple[int, dic
     login = client.post("/auth/login", json={"username": username, "password": "password123"})
     assert login.status_code == 200
     return barber_id, {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def create_admin_and_login(client: TestClient) -> dict[str, str]:
+    db = SessionLocal()
+    try:
+        user = User(
+            name="Test Admin",
+            email="admin@example.com",
+            username="test_admin",
+            password_hash=hash_password("password123"),
+            role="admin",
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        db.add(Administrator(administrator_id=user.user_id))
+        db.commit()
+    finally:
+        db.close()
+    login = client.post(
+        "/auth/login",
+        json={"username": "test_admin", "password": "password123"},
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_client_dashboard_includes_active_barbers(client: TestClient):
+    token = register_and_login(client)
+    barber_id, _ = create_barber_and_login(client, "available_barber")
+
+    response = client.get(
+        "/client/dashboard",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    barbers = response.json()["barbers"]
+    assert any(
+        barber["barber_id"] == barber_id
+        and barber["username"]["name"] == "available_barber"
+        for barber in barbers
+    )
+
+
+def test_admin_can_create_barber_with_validated_payload(client: TestClient):
+    headers = create_admin_and_login(client)
+
+    response = client.post(
+        "/admin/barbers",
+        headers=headers,
+        json={
+            "name": "New Barber",
+            "username": "new_barber",
+            "email": "NEW.BARBER@example.com",
+            "phone": "",
+            "password": "password123",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["barber"]["email"] == "new.barber@example.com"
+    assert response.json()["barber"]["role"] == "barber"
+    invalid = client.post(
+        "/admin/barbers",
+        headers=headers,
+        json={
+            "name": "Bad Barber",
+            "username": "bad_barber",
+            "email": "not-an-email",
+            "password": "password123",
+        },
+    )
+    assert invalid.status_code == 422
+
+
+def test_post_images_can_be_uploaded_served_replaced_and_deleted(client: TestClient):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/posts",
+        headers=headers,
+        data={"content": "Photo post"},
+        files={"image": ("first.jpg", b"first-image", "image/jpeg")},
+    )
+
+    assert created.status_code == 201
+    post_id = created.json()["post_id"]
+    first_path = client.get("/posts", headers=headers).json()[0]["images"][0]
+    first_file = IMAGE_DIR / first_path.rsplit("/", 1)[-1]
+    assert client.get(f"/{first_path}").content == b"first-image"
+    assert first_file.is_file()
+
+    updated = client.put(
+        f"/posts/{post_id}",
+        headers=headers,
+        data={"content": "Updated photo post"},
+        files={"image": ("second.jpg", b"second-image", "image/jpeg")},
+    )
+    assert updated.status_code == 200
+    second_path = client.get("/posts", headers=headers).json()[0]["images"][0]
+    second_file = IMAGE_DIR / second_path.rsplit("/", 1)[-1]
+    assert second_path != first_path
+    assert not first_file.exists()
+    assert client.get(f"/{second_path}").content == b"second-image"
+
+    deleted = client.delete(f"/posts/{post_id}", headers=headers)
+    assert deleted.status_code == 200
+    assert not second_file.exists()
 
 
 def test_routes_are_english_and_complete(client: TestClient):

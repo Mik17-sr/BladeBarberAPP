@@ -16,6 +16,7 @@ from app.api.schemas import (
     InventoryInput,
     InventoryUpdateInput,
     AvailabilityNoticeDecisionInput,
+    BarberCreateInput,
     PromotionInput,
     ServiceInput,
 )
@@ -139,24 +140,29 @@ def update_admin_password(
 
 
 @router.post("/barbers", status_code=status.HTTP_201_CREATED)
-def create_barber(payload: dict, db: Session = Depends(get_db), _: User = Depends(admin_user)):
-    password = payload.get("password")
-    required = ('name', "email", 'username')
-    if any(not payload.get(key) for key in required) or not password or len(str(password)) < 8:
+def create_barber(
+    payload: BarberCreateInput,
+    db: Session = Depends(get_db),
+    _: User = Depends(admin_user),
+):
+    email = str(payload.email).strip().lower()
+    username = payload.username.strip()
+    if not payload.name.strip() or not username:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, 'Barber details are incomplete.')
     if db.scalar(select(User).where(
-        (User.email == payload["email"]) | (User.username == payload['username'])
+        (User.email == email) | (User.username == username)
     )):
         raise HTTPException(status.HTTP_409_CONFLICT, 'Email or username is already registered.')
     user = User(
-        name=payload['name'], email=payload["email"], username=payload['username'],
-        phone=payload.get('phone'), password_hash=hash_password(str(password)),
+        name=payload.name.strip(), email=email, username=username,
+        phone=payload.phone.strip() if payload.phone and payload.phone.strip() else None,
+        password_hash=hash_password(payload.password),
         role='barber', is_active=True,
     )
     db.add(user)
     db.flush()
     db.add(Barber(barber_id=user.user_id))
-    for day_name, hours in (payload.get('schedules') or {}).items():
+    for day_name, hours in payload.schedules.items():
         schedule = _schedule_entry(day_name, hours, user.user_id)
         if schedule:
             db.add(schedule)

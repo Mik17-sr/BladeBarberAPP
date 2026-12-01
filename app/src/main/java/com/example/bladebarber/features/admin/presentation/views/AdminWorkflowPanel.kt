@@ -1,6 +1,8 @@
 package com.example.bladebarber.features.admin.presentation.views
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,10 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,18 +29,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.features.admin.data.datasources.remote.AdminApi
+import com.example.bladebarber.features.admin.data.datasources.remote.CreateBarberRequest
+import com.example.bladebarber.features.admin.data.datasources.remote.CreateBarberResponse
 import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
+import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
+import com.example.bladebarber.features.shared.presentation.views.PostImage
+import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -53,6 +65,7 @@ fun AdminWorkflowPanel(
     }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var data by remember(section) { mutableStateOf<Any?>(null) }
     var loading by remember(section) { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
@@ -71,6 +84,7 @@ fun AdminWorkflowPanel(
     var price by remember { mutableStateOf("") }
     var duration by remember { mutableStateOf("30") }
     var barberId by remember { mutableStateOf("") }
+    var barberMenuExpanded by remember { mutableStateOf(false) }
     var clientId by remember { mutableStateOf("") }
     var weekday by remember { mutableStateOf("monday") }
     var openTime by remember { mutableStateOf("08:00") }
@@ -107,6 +121,18 @@ fun AdminWorkflowPanel(
     var expenseAmount by remember { mutableStateOf("") }
     var expenseDate by remember { mutableStateOf("") }
     var postContent by remember { mutableStateOf("") }
+    var selectedPostImage by remember { mutableStateOf<Uri?>(null) }
+
+    error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("No se pudo completar") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { error = null }) { Text("Entendido") }
+            }
+        )
+    }
 
     suspend fun reload() {
         loading = true
@@ -150,6 +176,8 @@ fun AdminWorkflowPanel(
                 visitsThreshold = loyalty?.get("visit_threshold")?.toString() ?: "10"
                 benefitDescription = loyalty?.get("benefit_description")?.toString().orEmpty()
             }
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             error = exception.message ?: "No se pudo cargar la información."
         } finally {
@@ -168,9 +196,15 @@ fun AdminWorkflowPanel(
             message = null
             try {
                 val result = action()
-                message = (result as? Map<*, *>)?.get("message")?.toString() ?: "Operación completada."
+                message = when (result) {
+                    is CreateBarberResponse -> result.message
+                    is Map<*, *> -> result["message"]?.toString()
+                    else -> null
+                } ?: "Operación completada."
                 onSuccess()
                 if (logOutAfter) onPasswordChanged() else reload()
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: Exception) {
                 error = exception.message ?: "No se pudo completar la operación."
             } finally {
@@ -186,7 +220,6 @@ fun AdminWorkflowPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = BladeError, fontSize = 13.sp) }
         message?.let { Text(it, color = BladeSuccess, fontSize = 13.sp) }
 
         when (section) {
@@ -258,12 +291,16 @@ fun AdminWorkflowPanel(
                     val id = post["post_id"].asInt()
                     AdminCard(post["date"]?.toString() ?: "Publicación") {
                         Text(post["content"]?.toString().orEmpty(), color = BladeTextPrimary)
+                        (post["images"] as? List<*>)?.filterIsInstance<String>()?.forEach { image ->
+                            PostImage(image)
+                        }
                         if (id != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 enabled = !busy,
                                 onClick = {
                                     editingPostId = id
                                     postContent = post["content"]?.toString().orEmpty()
+                                    selectedPostImage = null
                                     onNavigate(AdminSection.PostCreate)
                                 },
                                 modifier = Modifier.weight(1f)
@@ -279,18 +316,21 @@ fun AdminWorkflowPanel(
             }
             "PostCreate" -> AdminCard("Crear publicación") {
                 AdminField("Contenido", postContent) { postContent = it }
+                PostImagePicker(selectedPostImage) { selectedPostImage = it }
                 Button(
                     enabled = !busy && postContent.isNotBlank(),
                     onClick = {
                         perform(onSuccess = {
                             editingPostId = null
                             postContent = ""
+                            selectedPostImage = null
                             onNavigate(AdminSection.PostsWall)
                         }) {
                             val body = postContent.toRequestBody("text/plain".toMediaType())
+                            val image = selectedPostImage?.let(context::createPostImagePart)
                             val id = editingPostId
-                            if (id == null) sharedApi.createPost(body)
-                            else sharedApi.updatePost(id, body)
+                            if (id == null) sharedApi.createPost(body, image)
+                            else sharedApi.updatePost(id, body, image)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -329,7 +369,13 @@ fun AdminWorkflowPanel(
                                 error = "Completa los datos; la contraseña requiere al menos 8 caracteres."
                             } else perform {
                                 adminApi.createBarber(
-                                    mapOf("name" to name, "username" to username, "email" to email, "phone" to phone, "password" to password)
+                                    CreateBarberRequest(
+                                        name = name.trim(),
+                                        username = username.trim(),
+                                        email = email.trim(),
+                                        phone = phone.trim().ifEmpty { null },
+                                        password = password
+                                    )
                                 )
                             }
                         },
@@ -367,34 +413,66 @@ fun AdminWorkflowPanel(
                 val scheduleData = data as? Map<*, *>
                 val barbers = scheduleData?.get("barbers").asRows()
                 val schedules = savedSchedules
+                val selectedBarberName = barbers.firstOrNull {
+                    it["barber_id"].asInt() == barberId.toIntOrNull()
+                }?.let { (it["username"] as? Map<*, *>)?.get("name")?.toString() }
                 AdminCard("Asignar horario semanal") {
-                    AdminField("ID del barbero", barberId) {
-                        barberId = it
-                        it.toIntOrNull()?.let { id ->
-                            scope.launch {
-                                try {
-                                    savedSchedules = adminApi.schedules(id).asRows()
-                                    error = null
-                                } catch (exception: Exception) {
-                                    error = exception.message ?: "No se pudo consultar el horario."
-                                }
+                    Box {
+                        OutlinedButton(
+                            enabled = !busy && barbers.isNotEmpty(),
+                            onClick = { barberMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(selectedBarberName ?: "Selecciona un barbero")
+                        }
+                        DropdownMenu(
+                            expanded = barberMenuExpanded,
+                            onDismissRequest = { barberMenuExpanded = false }
+                        ) {
+                            barbers.forEach { barber ->
+                                val id = barber["barber_id"].asInt() ?: return@forEach
+                                val name = (barber["username"] as? Map<*, *>)?.get("name")
+                                    ?.toString() ?: "Barbero $id"
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = {
+                                        barberMenuExpanded = false
+                                        barberId = id.toString()
+                                        savedSchedules = emptyList()
+                                        scope.launch {
+                                            try {
+                                                savedSchedules = adminApi.schedules(id)
+                                                    .get("schedules")
+                                                    .asRows()
+                                                error = null
+                                            } catch (exception: CancellationException) {
+                                                throw exception
+                                            } catch (exception: Exception) {
+                                                error = exception.message
+                                                    ?: "No se pudo consultar el horario."
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
+                    }
+                    if (barbers.isEmpty()) {
+                        Text("No hay barberos para asignar horarios.", color = BladeTextSecondary)
                     }
                     AdminField("Día a modificar (monday…sunday)", weekday) { weekday = it }
                     AdminField("Hora de apertura", openTime) { openTime = it }
                     AdminField("Hora de cierre", closeTime) { closeTime = it }
-                    Text("Barberos: ${barbers.joinToString { "${it["barber_id"]}: ${(it["username"] as? Map<*, *>)?.get("name")}" }}", color = BladeTextSecondary)
                     Text(
                         "Horario actual: ${schedules.joinToString { "${it["weekday"]} ${it["start_time"]}-${it["end_time"]}" }.ifBlank { "Sin horarios" }}",
                         color = BladeTextSecondary
                     )
                     Button(
-                        enabled = !busy,
+                        enabled = !busy && barberId.toIntOrNull() != null,
                         onClick = {
                             val id = barberId.toIntOrNull()
                             if (id == null || weekday !in setOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) {
-                                error = "Indica un barbero y un día de la semana válidos."
+                                error = "Selecciona un barbero y un día de la semana válidos."
                             } else perform {
                                 val allSchedules = schedules.mapNotNull { row ->
                                     val day = scheduleDays.getOrNull((row["weekday"].asInt() ?: 0) - 1)
@@ -643,6 +721,8 @@ fun AdminWorkflowPanel(
                                     try {
                                         movementRows = adminApi.inventoryMovements(id)
                                         inventoryItemId = id
+                                    } catch (exception: CancellationException) {
+                                        throw exception
                                     } catch (exception: Exception) {
                                         error = exception.message ?: "No se pudieron cargar los movimientos."
                                     }

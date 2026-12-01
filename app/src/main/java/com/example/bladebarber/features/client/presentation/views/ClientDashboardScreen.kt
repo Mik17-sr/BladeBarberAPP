@@ -30,6 +30,7 @@ import com.example.bladebarber.features.client.data.datasources.remote.ClientApi
 import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class NavItem(val id: String, val titleResId: Int, val icon: ImageVector, val badge: String? = null)
@@ -50,6 +51,7 @@ fun ClientDashboardScreen(
     var queuePosition by remember { mutableStateOf<Int?>(null) }
     var unreadNotifications by remember { mutableStateOf<Int?>(null) }
     var badgeError by remember { mutableStateOf<String?>(null) }
+    var dismissedDashboardError by remember { mutableStateOf<String?>(null) }
 
     val errQueue = stringResource(R.string.error_queue_status)
     val errNotif = stringResource(R.string.error_notifications_count)
@@ -64,15 +66,22 @@ fun ClientDashboardScreen(
             } else {
                 null
             }
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             badgeError = exception.message ?: errQueue
         }
 
         try {
             unreadNotifications = (sharedApi.notifications()["unread_count"] as? Number)?.toInt()
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             badgeError = exception.message ?: errNotif
         }
+    }
+    LaunchedEffect(dashboardState.errorMessage) {
+        dismissedDashboardError = null
     }
 
     val navSections = listOf(
@@ -243,13 +252,25 @@ fun ClientDashboardScreen(
                 if (dashboardState.isLoading) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                dashboardState.errorMessage?.let { message ->
-                    DashboardErrorBanner(message)
+                val visibleError = badgeError
+                    ?: dashboardState.errorMessage?.takeIf { it != dismissedDashboardError }
+                visibleError?.let { message ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            badgeError = null
+                            dismissedDashboardError = dashboardState.errorMessage
+                        },
+                        title = { Text("No se pudo cargar la información") },
+                        text = { Text(message) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                badgeError = null
+                                dismissedDashboardError = dashboardState.errorMessage
+                            }) { Text("Entendido") }
+                        }
+                    )
                 }
-                badgeError?.let { message ->
-                    DashboardErrorBanner(message)
-                }
-                if (currentPanel != "juegos") {
+                if (currentPanel == "welcome") {
                     dashboardState.summary?.let { summary ->
                         ClientDashboardSummaryCard(
                             appointments = summary.upcomingAppointments,
