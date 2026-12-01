@@ -8,6 +8,7 @@ import com.example.bladebarber.features.client.data.models.BarberSlotSpinDto
 import com.example.bladebarber.features.client.data.models.BarberSlotStatusDto
 import com.example.bladebarber.features.client.data.models.ClientDashboardDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
+import kotlin.jvm.JvmSuppressWildcards
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -24,6 +25,7 @@ interface ClientApi {
     @GET("client/profile")
     suspend fun getProfile(): Map<String, Any?>
 
+    @JvmSuppressWildcards
     @PUT("client/profile")
     suspend fun updateProfile(@Body body: Map<String, Any?>): Map<String, Any?>
 
@@ -41,12 +43,14 @@ interface ClientApi {
         @Query("duration_minutes") durationMinutes: Int = 30
     ): List<Map<String, Any?>>
 
+    @JvmSuppressWildcards
     @POST("appointments")
     suspend fun createAppointment(@Body body: Map<String, Any?>): Map<String, Any?>
 
     @GET("appointments/{appointment_id}/reschedule")
     suspend fun rescheduleInfo(@Path("appointment_id") appointmentId: Int): Map<String, Any?>
 
+    @JvmSuppressWildcards
     @PUT("appointments/{appointment_id}/reschedule")
     suspend fun rescheduleAppointment(
         @Path("appointment_id") appointmentId: Int,
@@ -59,6 +63,7 @@ interface ClientApi {
     @GET("queue/me")
     suspend fun myQueueEntry(): Map<String, Any?>
 
+    @JvmSuppressWildcards
     @POST("queue/join")
     suspend fun joinQueue(@Body body: Map<String, Any?>): Map<String, Any?>
 
@@ -68,6 +73,7 @@ interface ClientApi {
     @GET("reviews/appointments/{appointment_id}")
     suspend fun reviewForm(@Path("appointment_id") appointmentId: Int): Map<String, Any?>
 
+    @JvmSuppressWildcards
     @POST("reviews/appointments/{appointment_id}")
     suspend fun submitReview(
         @Path("appointment_id") appointmentId: Int,
