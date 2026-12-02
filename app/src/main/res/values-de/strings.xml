@@ -167,6 +167,10 @@
     <string name="queue_active">aktiv</string>
     <string name="queue_inactive">inaktiv</string>
     <string name="dashboard_summary">%1$d Termine · %2$d Dienstleistungen · Warteschlange %3$s</string>
+    <string name="dashboard_overview">Dein Überblick</string>
+    <string name="dashboard_week_activity">Wochenaktivität</string>
+    <string name="dashboard_to_serve">Bereit zur Bedienung</string>
+    <string name="dashboard_week_appointments">Termine diese Woche</string>
     <string name="nav_home">Startseite</string>
     <string name="nav_my_account">Mein Konto</string>
     <string name="nav_my_profile">Mein Profil</string>
@@ -837,4 +841,12 @@
     <string name="forgot_password_invalid_code">Überprüfe den Code und bestätige ein Passwort mit mindestens 6 Zeichen.</string>
     <string name="error_server_code">Serverfehler (%1$d).</string>
     <string name="error_session_storage">Die Sitzung konnte nicht geschützt werden.</string>
+    <string name="admin_loyalty_clients_title">Kunden im Programm</string>
+    <string name="admin_loyalty_clients_subtitle">Wähle einen Kunden mit verfügbarem Vorteil, um ihn einzulösen.</string>
+    <string name="admin_loyalty_search">Kunden suchen</string>
+    <string name="admin_loyalty_ready">Bereit zum Einlösen</string>
+    <string name="admin_loyalty_in_progress">In Bearbeitung</string>
+    <string name="admin_loyalty_no_clients">Es gibt noch keine Kunden mit Treuekarte.</string>
+    <string name="admin_loyalty_redeem_confirm_title">Vorteil einlösen?</string>
+    <string name="admin_loyalty_redeem_confirm_message">Der Vorteil von %1$s wird eingelöst und die Karte auf 0 Besuche zurückgesetzt.</string>
 </resources>

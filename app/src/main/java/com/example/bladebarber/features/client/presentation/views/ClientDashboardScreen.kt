@@ -32,6 +32,7 @@ import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import kotlinx.coroutines.launch
+import com.example.bladebarber.features.shared.presentation.views.*
 
 data class NavItem(val id: String, val titleResId: Int, val icon: ImageVector, val badge: String? = null)
 data class NavSection(val titleResId: Int, val items: List<NavItem>)
@@ -103,7 +104,7 @@ fun ClientDashboardScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = BladeCardBg,
+                drawerContainerColor = BladeSurfaceLow,
                 modifier = Modifier.width(300.dp)
             ) {
                 Column(
@@ -112,46 +113,22 @@ fun ClientDashboardScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp)
                 ) {
-                    // Header
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 24.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(BladeGold),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(clientName.take(1).uppercase(), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(clientName, color = BladeTextPrimary, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.client), color = BladeTextSecondary, fontSize = 12.sp)
-                        }
-                    }
+                    BladeDrawerHeader(
+                        name = clientName,
+                        roleLabel = stringResource(R.string.client),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+                    )
 
                     // Navigation Items
                     navSections.forEach { section ->
-                        Text(
-                            text = stringResource(section.titleResId).uppercase(),
-                            color = BladeTextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
+                        BladeDrawerSectionLabel(stringResource(section.titleResId))
                         section.items.forEach { item ->
                             NavigationDrawerItem(
                                 label = {
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                         Text(stringResource(item.titleResId), modifier = Modifier.weight(1f))
                                         if (item.badge != null) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .background(BladeGold, RoundedCornerShape(12.dp))
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(item.badge, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            }
+                                            BladeCountBadge(item.badge)
                                         }
                                     }
                                 },
@@ -161,30 +138,22 @@ fun ClientDashboardScreen(
                                     currentPanel = item.id
                                     scope.launch { drawerState.close() }
                                 },
-                                colors = NavigationDrawerItemDefaults.colors(
-                                    selectedContainerColor = BladeGold.copy(alpha = 0.15f),
-                                    unselectedContainerColor = Color.Transparent,
-                                    selectedIconColor = BladeGold,
-                                    unselectedIconColor = BladeTextSecondary,
-                                    selectedTextColor = BladeGold,
-                                    unselectedTextColor = BladeTextSecondary
-                                ),
-                                modifier = Modifier.padding(vertical = 2.dp)
+                                colors = bladeDrawerItemColors(),
+                                shape = BladeDrawerItemShape,
+                                modifier = Modifier.padding(vertical = 1.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(
+                    BladeSecondaryButton(
+                        text = stringResource(R.string.logout),
                         onClick = onLogout,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BladeTextPrimary)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.logout))
-                    }
+                        icon = Icons.AutoMirrored.Filled.Logout,
+                        tone = BladeTone.Danger,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    BladeDrawerFooterSpacer()
                 }
             }
         }
@@ -193,28 +162,37 @@ fun ClientDashboardScreen(
             containerColor = BladeDarkBg,
             topBar = {
                 TopAppBar(
+                    modifier = Modifier.bladeBottomBorder(),
                     title = {
                         val currentTitleResId = navSections.flatMap { it.items }
                             .find { it.id == currentPanel }?.titleResId ?: R.string.app_name
                         val currentTitle = stringResource(currentTitleResId)
-                        Text(currentTitle, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        BladeTopBarTitle(title = currentTitle, eyebrow = stringResource(R.string.app_name))
                     },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.open_menu), tint = BladeTextPrimary)
-                        }
+                        BladeTopBarAction(
+                            icon = Icons.Default.Menu,
+                            contentDescription = stringResource(R.string.open_menu),
+                            onClick = { scope.launch { drawerState.open() } },
+                            tint = BladeGold
+                        )
                     },
                     actions = {
                         LanguageSelector()
-                        IconButton(onClick = { currentPanel = "notificaciones" }) {
-                            Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.notifications), tint = BladeTextSecondary)
-                        }
-                        IconButton(onClick = { currentPanel = "agenda" }) {
-                            Icon(Icons.Default.DateRange, contentDescription = stringResource(R.string.nav_book_appointment), tint = BladeTextSecondary)
-                        }
+                        BladeTopBarAction(
+                            icon = Icons.Default.Notifications,
+                            contentDescription = stringResource(R.string.notifications),
+                            onClick = { currentPanel = "notificaciones" }
+                        )
+                        BladeTopBarAction(
+                            icon = Icons.Default.DateRange,
+                            contentDescription = stringResource(R.string.nav_book_appointment),
+                            onClick = { currentPanel = "agenda" },
+                            tint = BladeGold
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = BladeCardBg,
+                        containerColor = BladeDarkBg,
                         titleContentColor = BladeTextPrimary,
                         navigationIconContentColor = BladeGold,
                         actionIconContentColor = BladeGold
@@ -225,10 +203,11 @@ fun ClientDashboardScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(BladeBackgroundBrush)
                     .padding(padding)
             ) {
                 if (dashboardState.isLoading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    BladeLoadingBar()
                 }
                 val visibleError = badgeError
                     ?: dashboardState.errorMessage?.takeIf { it != dismissedDashboardError }

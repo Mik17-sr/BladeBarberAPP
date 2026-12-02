@@ -24,12 +24,11 @@ fun LanguageSelector() {
     val selectedLanguageTag = AppLanguage.currentLanguageTag(context)
     var expanded by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { expanded = true }) {
-        Icon(
-            imageVector = Icons.Default.Language,
-            contentDescription = stringResource(R.string.language_selector)
-        )
-    }
+    com.example.bladebarber.features.shared.presentation.views.BladeTopBarAction(
+        icon = Icons.Default.Language,
+        contentDescription = stringResource(R.string.language_selector),
+        onClick = { expanded = true }
+    )
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         LanguageOption(
             label = stringResource(R.string.language_system_default),
@@ -84,7 +83,7 @@ private fun LanguageOption(
         text = { Text(label) },
         onClick = onSelect,
         leadingIcon = if (selected) {
-            { Icon(Icons.Default.Check, contentDescription = null) }
+            { Icon(Icons.Default.Check, contentDescription = null, tint = com.example.bladebarber.core.theme.BladeGold) }
         } else {
             null
         }

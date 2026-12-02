@@ -18,6 +18,16 @@ import androidx.compose.ui.unit.dp
 import com.example.bladebarber.R
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import okhttp3.MultipartBody
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.example.bladebarber.core.theme.BladeTextPrimary
 
 @Composable
 fun ProfilePhotoEditor(
@@ -33,13 +43,24 @@ fun ProfilePhotoEditor(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(stringResource(R.string.profile_photo))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BladeIconBadge(icon = Icons.Default.PhotoCamera, size = 34.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.profile_photo),
+                color = BladeTextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
+            )
+        }
         currentPhoto?.takeIf { it.isNotBlank() }?.let { PostImage(it) }
         PostImagePicker(selectedImage) { selectedImage = it }
-        Button(
+        BladePrimaryButton(
+            text = stringResource(R.string.save_changes),
+            icon = Icons.Default.CloudUpload,
             enabled = selectedImage != null && !isBusy,
             onClick = {
-                val uri = selectedImage ?: return@Button
+                val uri = selectedImage ?: return@BladePrimaryButton
                 try {
                     onUpload(context.createPostImagePart(uri))
                     selectedImage = null
@@ -48,8 +69,6 @@ fun ProfilePhotoEditor(
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.save_changes))
-        }
+        )
     }
 }

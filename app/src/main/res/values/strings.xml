@@ -167,6 +167,10 @@
     <string name="queue_active">activa</string>
     <string name="queue_inactive">inactiva</string>
     <string name="dashboard_summary">%1$d citas · %2$d servicios · fila %3$s</string>
+    <string name="dashboard_overview">Resumen de tu actividad</string>
+    <string name="dashboard_week_activity">Actividad de la semana</string>
+    <string name="dashboard_to_serve">Por atender</string>
+    <string name="dashboard_week_appointments">Citas esta semana</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_my_account">Mi Cuenta</string>
     <string name="nav_my_profile">Mi Perfil</string>
@@ -837,4 +841,12 @@
     <string name="forgot_password_invalid_code">Revisa el código y confirma una contraseña de al menos 6 caracteres.</string>
     <string name="error_server_code">Error del servidor (%1$d).</string>
     <string name="error_session_storage">No fue posible proteger la sesión.</string>
+    <string name="admin_loyalty_clients_title">Clientes del programa</string>
+    <string name="admin_loyalty_clients_subtitle">Elige un cliente con beneficio disponible para canjearlo.</string>
+    <string name="admin_loyalty_search">Buscar cliente</string>
+    <string name="admin_loyalty_ready">Listo para canjear</string>
+    <string name="admin_loyalty_in_progress">En progreso</string>
+    <string name="admin_loyalty_no_clients">Aún no hay clientes con tarjeta de fidelidad.</string>
+    <string name="admin_loyalty_redeem_confirm_title">¿Canjear beneficio?</string>
+    <string name="admin_loyalty_redeem_confirm_message">Se canjeará el beneficio de %1$s y su tarjeta volverá a 0 visitas.</string>
 </resources>

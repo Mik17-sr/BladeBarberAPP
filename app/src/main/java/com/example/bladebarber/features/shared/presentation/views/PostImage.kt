@@ -31,6 +31,15 @@ import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeDarkBg
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import java.io.IOException
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import com.example.bladebarber.core.theme.BladeBorder
+import com.example.bladebarber.core.theme.BladeSuccess
 import java.net.URL
 import java.net.URLConnection
 import kotlinx.coroutines.Dispatchers
@@ -41,18 +50,30 @@ fun PostImagePicker(selectedImage: Uri?, onImageSelected: (Uri?) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
         onImageSelected(it)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = { picker.launch("image/*") }) {
-            Text(
-                stringResource(
-                    if (selectedImage == null) R.string.workflow_photo_add else R.string.workflow_photo_change
-                )
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BladeSecondaryButton(
+            text = stringResource(
+                if (selectedImage == null) R.string.workflow_photo_add else R.string.workflow_photo_change
+            ),
+            onClick = { picker.launch("image/*") },
+            icon = Icons.Default.AddPhotoAlternate,
+            modifier = Modifier.fillMaxWidth()
+        )
         selectedImage?.let {
-            Text(stringResource(R.string.workflow_photo_selected), color = BladeTextSecondary, fontSize = 12.sp)
-            OutlinedButton(onClick = { onImageSelected(null) }) {
-                Text(stringResource(R.string.workflow_photo_remove))
+            BladeInsetRow {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BladeSuccess, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(R.string.workflow_photo_selected),
+                    color = BladeTextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                BladeSecondaryButton(
+                    text = stringResource(R.string.workflow_photo_remove),
+                    onClick = { onImageSelected(null) },
+                    icon = Icons.Default.Close,
+                    tone = BladeTone.Danger
+                )
             }
         }
     }
@@ -85,9 +106,9 @@ fun PostImage(path: String) {
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = 120.dp, max = 360.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(BladeDarkBg)
-            .padding(4.dp),
+            .border(1.dp, BladeBorder, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         val (loaded, bitmap) = imageState.value
@@ -99,7 +120,7 @@ fun PostImage(path: String) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = stringResource(R.string.workflow_photo_description),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
                 contentScale = ContentScale.Fit
             )
         }

@@ -167,6 +167,10 @@
     <string name="queue_active">attiva</string>
     <string name="queue_inactive">inattiva</string>
     <string name="dashboard_summary">%1$d appuntamenti · %2$d servizi · coda %3$s</string>
+    <string name="dashboard_overview">Riepilogo della tua attività</string>
+    <string name="dashboard_week_activity">Attività settimanale</string>
+    <string name="dashboard_to_serve">Da servire</string>
+    <string name="dashboard_week_appointments">Appuntamenti questa settimana</string>
     <string name="nav_home">Home</string>
     <string name="nav_my_account">Il mio account</string>
     <string name="nav_my_profile">Il mio profilo</string>
@@ -837,4 +841,12 @@
     <string name="forgot_password_invalid_code">Controlla il codice e conferma una password di almeno 6 caratteri.</string>
     <string name="error_server_code">Errore del server (%1$d).</string>
     <string name="error_session_storage">Impossibile proteggere la sessione.</string>
+    <string name="admin_loyalty_clients_title">Clienti del programma</string>
+    <string name="admin_loyalty_clients_subtitle">Scegli un cliente con un beneficio disponibile per riscattarlo.</string>
+    <string name="admin_loyalty_search">Cerca cliente</string>
+    <string name="admin_loyalty_ready">Pronto da riscattare</string>
+    <string name="admin_loyalty_in_progress">In corso</string>
+    <string name="admin_loyalty_no_clients">Non ci sono ancora clienti con tessera fedeltà.</string>
+    <string name="admin_loyalty_redeem_confirm_title">Riscattare il beneficio?</string>
+    <string name="admin_loyalty_redeem_confirm_message">Il beneficio di %1$s verrà riscattato e la tessera tornerà a 0 visite.</string>
 </resources>

@@ -167,6 +167,10 @@
     <string name="queue_active">active</string>
     <string name="queue_inactive">inactive</string>
     <string name="dashboard_summary">%1$d appointments · %2$d services · queue %3$s</string>
+    <string name="dashboard_overview">Your overview</string>
+    <string name="dashboard_week_activity">Weekly activity</string>
+    <string name="dashboard_to_serve">Ready to serve</string>
+    <string name="dashboard_week_appointments">Appointments this week</string>
     <string name="nav_home">Home</string>
     <string name="nav_my_account">My account</string>
     <string name="nav_my_profile">My profile</string>
@@ -837,4 +841,12 @@
     <string name="forgot_password_invalid_code">Check the code and confirm a password of at least 6 characters.</string>
     <string name="error_server_code">Server error (%1$d).</string>
     <string name="error_session_storage">The session could not be secured.</string>
+    <string name="admin_loyalty_clients_title">Program clients</string>
+    <string name="admin_loyalty_clients_subtitle">Choose a client with an available benefit to redeem it.</string>
+    <string name="admin_loyalty_search">Search client</string>
+    <string name="admin_loyalty_ready">Ready to redeem</string>
+    <string name="admin_loyalty_in_progress">In progress</string>
+    <string name="admin_loyalty_no_clients">There are no clients with a loyalty card yet.</string>
+    <string name="admin_loyalty_redeem_confirm_title">Redeem benefit?</string>
+    <string name="admin_loyalty_redeem_confirm_message">The benefit for %1$s will be redeemed and the card will reset to 0 visits.</string>
 </resources>

@@ -29,7 +29,21 @@ object ApiErrorMapper {
         val body = exception.response()?.errorBody()?.string() ?: return null
         return try {
             val detail = JsonParser.parseString(body).asJsonObject.get("detail")
-            if (detail?.isJsonPrimitive == true) detail.asString else null
+            when {
+                detail == null || detail.isJsonNull -> null
+                detail.isJsonPrimitive -> detail.asString
+                // FastAPI validation errors: [{"loc": [...], "msg": "..."}]
+                detail.isJsonArray -> detail.asJsonArray
+                    .mapNotNull { item ->
+                        val error = item.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                        val field = error.getAsJsonArray("loc")?.lastOrNull()?.asString
+                        val message = error.get("msg")?.asString ?: return@mapNotNull null
+                        if (field != null) "$field: $message" else message
+                    }
+                    .joinToString(" · ")
+                    .ifBlank { null }
+                else -> null
+            }
         } catch (_: JsonParseException) {
             null
         } catch (_: IllegalStateException) {

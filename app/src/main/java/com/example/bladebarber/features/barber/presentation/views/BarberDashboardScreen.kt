@@ -24,6 +24,7 @@ import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.R
 import com.example.bladebarber.main.LanguageSelector
 import kotlinx.coroutines.launch
+import com.example.bladebarber.features.shared.presentation.views.*
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 
 private enum class BarberSection(val titleResId: Int, val icon: ImageVector) {
@@ -59,33 +60,18 @@ fun BarberDashboardScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = BladeCardBg,
+                drawerContainerColor = BladeSurfaceLow,
                 modifier = Modifier.width(300.dp)
             ) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.size(42.dp).background(BladeGold, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                displayedBarberName.firstOrNull()?.uppercase() ?: "B",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(displayedBarberName, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(stringResource(R.string.barber_panel_title), color = BladeGold, fontSize = 12.sp)
-                        }
-                    }
-                    HorizontalDivider(color = BladeBorder, modifier = Modifier.padding(bottom = 10.dp))
+                    BladeDrawerHeader(
+                        name = displayedBarberName,
+                        roleLabel = stringResource(R.string.barber_panel_title),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                    )
+                    BladeDrawerSectionLabel(stringResource(R.string.app_name))
                     BarberSection.entries.forEach { item ->
                         NavigationDrawerItem(
                             icon = { Icon(item.icon, contentDescription = null) },
@@ -95,31 +81,20 @@ fun BarberDashboardScreen(
                                 section = item
                                 scope.launch { drawerState.close() }
                             },
-                            colors = NavigationDrawerItemDefaults.colors(
-                                selectedContainerColor = BladeGold.copy(alpha = 0.15f),
-                                unselectedContainerColor = Color.Transparent,
-                                selectedTextColor = BladeGold,
-                                unselectedTextColor = BladeTextPrimary,
-                                selectedIconColor = BladeGold,
-                                unselectedIconColor = BladeTextSecondary
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.padding(vertical = 2.dp)
+                            colors = bladeDrawerItemColors(),
+                            shape = BladeDrawerItemShape,
+                            modifier = Modifier.padding(vertical = 1.dp)
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = BladeBorder)
-                    NavigationDrawerItem(
-                        icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
-                        label = { Text(stringResource(R.string.logout)) },
-                        selected = false,
+                    Spacer(Modifier.height(16.dp))
+                    BladeSecondaryButton(
+                        text = stringResource(R.string.logout),
                         onClick = onLogout,
-                        colors = NavigationDrawerItemDefaults.colors(
-                            unselectedContainerColor = Color.Transparent,
-                            unselectedTextColor = BladeError,
-                            unselectedIconColor = BladeError
-                        )
+                        icon = Icons.AutoMirrored.Filled.Logout,
+                        tone = BladeTone.Danger,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    BladeDrawerFooterSpacer()
                 }
             }
         }
@@ -128,28 +103,31 @@ fun BarberDashboardScreen(
             containerColor = BladeDarkBg,
             topBar = {
                 TopAppBar(
+                    modifier = Modifier.bladeBottomBorder(),
                     title = {
-                        Text(
-                            stringResource(section.titleResId).uppercase(),
-                            color = BladeTextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                        BladeTopBarTitle(
+                            title = stringResource(section.titleResId),
+                            eyebrow = stringResource(R.string.barber_panel_title)
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.open_menu), tint = BladeTextPrimary)
-                        }
+                        BladeTopBarAction(
+                            icon = Icons.Default.Menu,
+                            contentDescription = stringResource(R.string.open_menu),
+                            onClick = { scope.launch { drawerState.open() } },
+                            tint = BladeGold
+                        )
                     },
                     actions = {
                         LanguageSelector()
-                        IconButton(onClick = { section = BarberSection.Notifications }) {
-                            Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.notifications), tint = BladeTextSecondary)
-                        }
+                        BladeTopBarAction(
+                            icon = Icons.Default.Notifications,
+                            contentDescription = stringResource(R.string.notifications),
+                            onClick = { section = BarberSection.Notifications }
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = BladeCardBg,
+                        containerColor = BladeDarkBg,
                         titleContentColor = BladeTextPrimary,
                         navigationIconContentColor = BladeGold,
                         actionIconContentColor = BladeGold
@@ -157,7 +135,7 @@ fun BarberDashboardScreen(
                 )
             }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            Box(Modifier.fillMaxSize().background(BladeBackgroundBrush).padding(padding)) {
                 when (section) {
                     BarberSection.Queue -> BarberQueueView(viewModel)
                     BarberSection.Today,

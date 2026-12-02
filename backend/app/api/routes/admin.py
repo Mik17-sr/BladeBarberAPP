@@ -394,7 +394,13 @@ def loyalty_config(db: Session = Depends(get_db), _: User = Depends(admin_user))
     return {
         'visit_threshold': int(settings.get('visit_threshold', "10")),
         'benefit_description': settings.get('benefit_description', "Free haircut"),
-        'loyalty_cards': [serialize_model(row) for row in cards],
+        'loyalty_cards': [
+            {
+                **serialize_model(row),
+                'client': public_user(user) if (user := db.get(User, row.client_id)) else None,
+            }
+            for row in cards
+        ],
     }
 
 

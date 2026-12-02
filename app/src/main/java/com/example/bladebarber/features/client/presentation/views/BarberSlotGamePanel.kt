@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,15 +34,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.R
 import com.example.bladebarber.core.theme.BladeCardBg
-import com.example.bladebarber.core.theme.BladeError
 import com.example.bladebarber.core.theme.BladeGold
-import com.example.bladebarber.core.theme.BladeSuccess
+import com.example.bladebarber.core.theme.BladeGoldVariant
 import com.example.bladebarber.core.theme.BladeTextPrimary
 import com.example.bladebarber.core.theme.BladeTextSecondary
 import com.example.bladebarber.features.client.data.models.BarberSlotSpinDto
 import com.example.bladebarber.features.client.data.models.BarberSlotStatusDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
+import com.example.bladebarber.features.shared.presentation.views.BladeInsetRow
+import com.example.bladebarber.features.shared.presentation.views.BladeLoadingBar
+import com.example.bladebarber.features.shared.presentation.views.BladeNoticeBanner
+import com.example.bladebarber.features.shared.presentation.views.BladePrimaryButton
+import com.example.bladebarber.features.shared.presentation.views.BladeSecondaryButton
+import com.example.bladebarber.features.shared.presentation.views.BladeSectionCard
+import com.example.bladebarber.features.shared.presentation.views.BladeStatusPill
+import com.example.bladebarber.features.shared.presentation.views.BladeTone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -98,34 +108,52 @@ fun BarberSlotGamePanel(
         }
     }
 
-    SectionCard(stringResource(R.string.barber_slot_title)) {
-        Text(stringResource(R.string.barber_slot_instructions), color = BladeTextSecondary)
-        Text(stringResource(R.string.barber_slot_paytable), color = BladeGold, fontWeight = FontWeight.SemiBold)
+    BladeSectionCard(
+        title = stringResource(R.string.barber_slot_title),
+        subtitle = stringResource(R.string.barber_slot_instructions),
+        icon = Icons.Default.Casino,
+        trailing = status?.let { current ->
+            { BladeStatusPill(text = "${current.spinsRemaining}/${current.spinsLimit}", tone = BladeTone.Gold, icon = Icons.Default.Refresh) }
+        }
+    ) {
+        BladeInsetRow {
+            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = BladeGold, modifier = Modifier.size(18.dp))
+            Text(
+                stringResource(R.string.barber_slot_paytable),
+                color = BladeGoldVariant,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
         status?.let {
             Text(
                 stringResource(R.string.barber_slot_spins_left, it.spinsRemaining, it.spinsLimit),
                 color = BladeTextPrimary,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
             )
         }
 
         if (loading || spinning) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            BladeLoadingBar()
         }
         SlotReels(displayGrid)
 
         latestSpin?.let { spin ->
             val reward = spin.reward
-            Text(
-                if (reward == null) stringResource(R.string.barber_slot_no_reward)
+            BladeNoticeBanner(
+                text = if (reward == null) stringResource(R.string.barber_slot_no_reward)
                 else stringResource(R.string.barber_slot_reward, reward.amount),
-                color = if (reward == null) BladeTextSecondary else BladeSuccess,
-                fontWeight = FontWeight.SemiBold
+                tone = if (reward == null) BladeTone.Info else BladeTone.Success
             )
         }
 
         val spinsRemaining = status?.spinsRemaining ?: 0
-        Button(
+        BladePrimaryButton(
+            text = if (spinning) stringResource(R.string.barber_slot_spinning)
+            else stringResource(R.string.barber_slot_spin),
+            icon = Icons.Default.Casino,
             enabled = !loading && !spinning && status != null && spinsRemaining > 0,
             onClick = {
                 spinning = true
@@ -154,27 +182,22 @@ fun BarberSlotGamePanel(
                 )
             },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                if (spinning) stringResource(R.string.barber_slot_spinning)
-                else stringResource(R.string.barber_slot_spin)
-            )
-        }
+        )
         if (status?.spinsRemaining == 0) {
-            Text(stringResource(R.string.barber_slot_out_of_spins), color = BladeTextSecondary)
+            Text(stringResource(R.string.barber_slot_out_of_spins), color = BladeTextSecondary, fontSize = 13.sp)
         }
         if (status == null && !loading) {
-            OutlinedButton(
+            BladeSecondaryButton(
+                text = stringResource(R.string.barber_slot_retry),
+                icon = Icons.Default.Refresh,
                 onClick = {
                     error = null
                     refreshStatus()
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.barber_slot_retry))
-            }
+            )
         }
-        error?.let { Text(it, color = BladeError, fontSize = 13.sp) }
+        error?.let { BladeNoticeBanner(text = it, tone = BladeTone.Danger) }
     }
 }
 
@@ -187,6 +210,7 @@ private fun SlotReels(grid: List<List<String>>) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(BladeCardBg)
+            .border(1.dp, BladeGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

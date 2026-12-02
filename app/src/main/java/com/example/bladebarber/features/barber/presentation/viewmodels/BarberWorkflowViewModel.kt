@@ -2,6 +2,7 @@ package com.example.bladebarber.features.barber.presentation.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.bladebarber.core.network.ApiErrorMapper
 import com.example.bladebarber.features.barber.data.datasources.remote.BarberApi
 import com.example.bladebarber.features.shared.data.datasources.remote.SharedApi
 import kotlinx.coroutines.CancellationException
@@ -85,7 +86,7 @@ class BarberWorkflowViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _state.value = _state.value.copy(
-                    errorMessage = exception.message ?: "No se pudo completar la operación."
+                    errorMessage = ApiErrorMapper.map(exception).message ?: "No se pudo completar la operación."
                 )
             } finally {
                 _state.value = _state.value.copy(isBusy = false)
@@ -110,7 +111,7 @@ class BarberWorkflowViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _state.value = _state.value.copy(
-                    queueError = exception.message?.takeIf(String::isNotBlank) ?: loadError
+                    queueError = ApiErrorMapper.map(exception).message?.takeIf(String::isNotBlank) ?: loadError
                 )
             } finally {
                 if (showProgress) _state.value = _state.value.copy(isQueueLoading = false)
@@ -133,7 +134,7 @@ class BarberWorkflowViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _state.value = _state.value.copy(
-                    queueError = exception.message?.takeIf(String::isNotBlank) ?: actionError
+                    queueError = ApiErrorMapper.map(exception).message?.takeIf(String::isNotBlank) ?: actionError
                 )
             } finally {
                 _state.value = _state.value.copy(isQueueBusy = false)
@@ -165,7 +166,7 @@ class BarberWorkflowViewModel(
         } catch (exception: Exception) {
             _state.value = _state.value.copy(
                 isLoading = false,
-                errorMessage = exception.message ?: "No se pudo cargar la información."
+                errorMessage = ApiErrorMapper.map(exception).message ?: "No se pudo cargar la información."
             )
         }
     }

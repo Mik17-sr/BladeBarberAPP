@@ -60,6 +60,42 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     )
 
 
+# --- TEMP DIAGNOSTIC (remove after debugging the barber queue 422) ---
+import json as _diag_json
+from datetime import datetime as _diag_dt
+from pathlib import Path as _DiagPath
+
+_DIAG_LOG = _DiagPath(__file__).resolve().parent.parent / "debug_4xx.log"
+
+
+@app.middleware("http")
+async def _diag_log_errors(request: Request, call_next):
+    body = await request.body()
+    response = await call_next(request)
+    if response.status_code >= 400:
+        chunks = [chunk async for chunk in response.body_iterator]
+        payload = b"".join(chunks)
+        with _DIAG_LOG.open("a", encoding="utf-8") as log:
+            log.write(_diag_json.dumps({
+                "at": _diag_dt.now().isoformat(timespec="seconds"),
+                "method": request.method,
+                "path": request.url.path,
+                "query": str(request.url.query),
+                "status": response.status_code,
+                "request_body": body.decode("utf-8", "replace")[:500],
+                "response": payload.decode("utf-8", "replace")[:800],
+            }, ensure_ascii=False) + "\n")
+        from starlette.responses import Response as _DiagResponse
+        return _DiagResponse(
+            content=payload,
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            media_type=response.media_type,
+        )
+    return response
+# --- END TEMP DIAGNOSTIC ---
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     return JSONResponse(

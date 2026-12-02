@@ -23,23 +23,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.*
 import kotlinx.coroutines.launch
+import com.example.bladebarber.features.shared.presentation.views.*
 
 @Composable
 internal fun ScreenHeading(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = BladeTextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (subtitle.isNotBlank()) Text(subtitle, color = BladeTextSecondary, fontSize = 12.sp)
-    }
+    BladeSectionTitle(title = title, subtitle = subtitle.takeIf { it.isNotBlank() })
 }
 
 @Composable
 internal fun BarberCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(20.dp))
-    ) { Column(Modifier.padding(16.dp), content = content) }
+    BladeCard(content = content)
 }
 
 @Composable
@@ -54,37 +47,31 @@ internal fun BarberInput(value: String, onValueChange: (String) -> Unit, label: 
         singleLine = minLines == 1 && !isPassword,
         visualTransformation = if (isPassword) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = BladeGold, unfocusedBorderColor = BladeBorder, focusedLabelColor = BladeGold, unfocusedLabelColor = BladeTextSecondary, cursorColor = BladeGold)
+        colors = bladeTextFieldColors()
     )
 }
 
 @Composable
 internal fun GoldButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = BladeGold, contentColor = Color.Black)) {
-        Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
+    BladePrimaryButton(text = text, onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
 internal fun InfoNotice(text: String) {
-    Surface(color = Color(0xFF16202A), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF283746), RoundedCornerShape(10.dp))) {
-        Text(text, color = Color(0xFF9CCBFA), fontSize = 11.sp, modifier = Modifier.padding(12.dp))
-    }
+    BladeNoticeBanner(text = text, tone = BladeTone.Info)
 }
 
 @Composable
 internal fun Avatar(initial: String, size: Int = 42) {
-    Box(Modifier.size(size.dp).background(BladeGold.copy(alpha = 0.14f), CircleShape).border(1.dp, BladeGold, CircleShape), contentAlignment = Alignment.Center) {
-        Text(initial, color = BladeGold, fontWeight = FontWeight.Bold)
-    }
+    BladeAvatar(name = initial, size = size.dp)
 }
 
 @Composable
 internal fun HistoryMetric(value: String, label: String, modifier: Modifier) {
     Column(modifier) {
-        BarberCard {
-            Text(value, color = BladeTextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = BladeTextSecondary, fontSize = 10.sp)
+        BladeCard(contentPadding = PaddingValues(14.dp), spacing = 4.dp) {
+            Text(value, color = BladeGoldVariant, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(label, color = BladeTextSecondary, fontSize = 11.sp)
         }
     }
 }

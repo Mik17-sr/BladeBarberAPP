@@ -15,7 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Redeem
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.BladeCardBg
-import com.example.bladebarber.core.theme.BladeError
+import com.example.bladebarber.core.theme.BladeBorder
 import com.example.bladebarber.core.theme.BladeGold
 import com.example.bladebarber.core.theme.BladeSuccess
 import com.example.bladebarber.core.theme.BladeTextPrimary
@@ -53,6 +60,14 @@ import com.example.bladebarber.features.client.data.models.BarberGameRoundDto
 import com.example.bladebarber.features.client.data.models.BarberGameStatusDto
 import com.example.bladebarber.features.client.data.models.GameRewardDto
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
+import com.example.bladebarber.features.shared.presentation.views.BladeIconBadge
+import com.example.bladebarber.features.shared.presentation.views.BladeInsetRow
+import com.example.bladebarber.features.shared.presentation.views.BladeLoadingBar
+import com.example.bladebarber.features.shared.presentation.views.BladeNoticeBanner
+import com.example.bladebarber.features.shared.presentation.views.BladePrimaryButton
+import com.example.bladebarber.features.shared.presentation.views.BladeSectionCard
+import com.example.bladebarber.features.shared.presentation.views.BladeStatusPill
+import com.example.bladebarber.features.shared.presentation.views.BladeTone
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -156,44 +171,53 @@ fun BarberSliceGamePanel(
         .sumOf { if (it.kind == "herramienta") 1 else -2 }.coerceAtLeast(0)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionCard(stringResource(R.string.game_title)) {
-            Text(
-                stringResource(R.string.game_instructions),
-                color = BladeTextSecondary
-            )
+        BladeSectionCard(
+            title = stringResource(R.string.game_title),
+            subtitle = stringResource(R.string.game_instructions),
+            icon = Icons.Default.ContentCut,
+            highlighted = currentRound != null
+        ) {
             status?.let { gameStatus ->
-                Text(
-                    stringResource(
-                        R.string.game_prize,
-                        gameStatus.targetScore,
-                        gameStatus.rewardAmount
-                    ),
-                    color = BladeTextSecondary,
-                    fontSize = 13.sp
-                )
+                BladeInsetRow {
+                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = BladeGold, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(
+                            R.string.game_prize,
+                            gameStatus.targetScore,
+                            gameStatus.rewardAmount
+                        ),
+                        color = BladeTextSecondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
             when {
                 currentRound != null -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            stringResource(R.string.game_points, score, currentRound.targetScore),
-                            color = BladeTextPrimary,
-                            fontWeight = FontWeight.Bold
+                        BladeStatusPill(
+                            text = stringResource(R.string.game_points, score, currentRound.targetScore),
+                            tone = BladeTone.Gold,
+                            icon = Icons.Default.EmojiEvents
                         )
-                        Text(
-                            stringResource(
+                        BladeStatusPill(
+                            text = stringResource(
                                 R.string.game_time_seconds,
                                 max(0, (currentRound.durationMs - elapsedMs.toInt() + 999) / 1000)
                             ),
-                            color = BladeTextPrimary
+                            tone = BladeTone.Info,
+                            icon = Icons.Default.Timer
                         )
                     }
                     LinearProgressIndicator(
                         progress = { (elapsedMs / currentRound.durationMs.toFloat()).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                        color = BladeGold,
+                        trackColor = BladeBorder
                     )
                     BarberSliceArena(
                         round = currentRound,
@@ -201,22 +225,26 @@ fun BarberSliceGamePanel(
                         hitTimes = hitTimes,
                         onHit = onHitTimesChanged
                     )
-                    if (submitting) Text(stringResource(R.string.game_validating), color = BladeTextSecondary)
+                    if (submitting) {
+                        Text(stringResource(R.string.game_validating), color = BladeTextSecondary, fontSize = 13.sp)
+                        BladeLoadingBar()
+                    }
                 }
                 status?.playedToday == true -> {
                     val todayResult = result
-                    Text(
-                        when {
+                    BladeNoticeBanner(
+                        text = when {
                             todayResult?.won == true || status?.won == true -> stringResource(R.string.game_won_ready)
                             status?.roundState == "expired" -> stringResource(R.string.game_expired)
                             status?.score != null -> stringResource(R.string.game_score_today, status?.score ?: 0)
                             else -> stringResource(R.string.game_played_today)
                         },
-                        color = if (todayResult?.won == true || status?.won == true) BladeSuccess else BladeTextSecondary,
-                        fontWeight = FontWeight.SemiBold
+                        tone = if (todayResult?.won == true || status?.won == true) BladeTone.Success else BladeTone.Info
                     )
                     status?.activeRound?.let { active ->
-                        Button(
+                        BladePrimaryButton(
+                            text = stringResource(R.string.game_continue),
+                            icon = Icons.Default.PlayArrow,
                             enabled = !loading && !submitting,
                             onClick = {
                                 round = active
@@ -224,11 +252,14 @@ fun BarberSliceGamePanel(
                                 result = null
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.game_continue)) }
+                        )
                     }
                 }
                 else -> {
-                    Button(
+                    BladePrimaryButton(
+                        text = if (loading) stringResource(R.string.game_loading)
+                        else stringResource(R.string.game_play),
+                        icon = Icons.Default.PlayArrow,
                         enabled = !loading && !submitting,
                         onClick = {
                             loading = true
@@ -253,21 +284,20 @@ fun BarberSliceGamePanel(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (loading) stringResource(R.string.game_loading)
-                            else stringResource(R.string.game_play)
-                        )
-                    }
+                    )
                 }
             }
         }
 
         if (showRewards) {
-            SectionCard(stringResource(R.string.game_rewards_title)) {
+            BladeSectionCard(
+                title = stringResource(R.string.game_rewards_title),
+                icon = Icons.Default.Redeem,
+                accent = BladeSuccess
+            ) {
                 val rewards = status?.rewards.orEmpty()
                 if (rewards.isEmpty()) {
-                    Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary)
+                    Text(stringResource(R.string.game_no_rewards), color = BladeTextSecondary, fontSize = 13.sp)
                 } else {
                     rewards.forEach { reward ->
                         RewardRow(reward)
@@ -275,7 +305,7 @@ fun BarberSliceGamePanel(
                 }
             }
         }
-        error?.let { Text(it, color = BladeError, fontSize = 13.sp) }
+        error?.let { BladeNoticeBanner(text = it, tone = BladeTone.Danger) }
     }
 }
 
@@ -292,6 +322,7 @@ private fun BarberSliceArena(
             .height(340.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(BladeCardBg)
+            .border(1.dp, BladeGold.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
     ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
@@ -400,9 +431,14 @@ private fun distance(first: Offset, second: Offset): Float {
 
 @Composable
 internal fun RewardRow(reward: GameRewardDto) {
-    Text(
-        stringResource(R.string.game_reward_item, reward.amount.toInt(), reward.expiresAt.take(10)),
-        color = BladeSuccess,
-        fontWeight = FontWeight.SemiBold
-    )
+    BladeInsetRow {
+        BladeIconBadge(icon = Icons.Default.Redeem, tint = BladeSuccess, size = 34.dp)
+        Text(
+            stringResource(R.string.game_reward_item, reward.amount.toInt(), reward.expiresAt.take(10)),
+            color = BladeSuccess,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f)
+        )
+    }
 }

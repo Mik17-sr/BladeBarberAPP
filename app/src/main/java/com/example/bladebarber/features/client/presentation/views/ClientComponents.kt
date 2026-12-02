@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bladebarber.core.theme.*
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
+import com.example.bladebarber.features.shared.presentation.views.DashboardMetricCard
 import kotlinx.coroutines.launch
+import com.example.bladebarber.features.shared.presentation.views.*
 
 @Composable
 fun ClientDashboardSummaryCard(
@@ -38,25 +40,85 @@ fun ClientDashboardSummaryCard(
     barberNames: List<String> = emptyList(),
     appointmentRows: List<String> = emptyList()
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(
-                R.string.dashboard_summary,
-                appointments,
-                services,
-                stringResource(if (queueActive) R.string.queue_active else R.string.queue_inactive)
-            ),
-            color = BladeTextSecondary,
-            fontSize = 12.sp
-        )
-        if (serviceNames.isNotEmpty()) SectionCard(stringResource(R.string.services_available_list)) {
-            serviceNames.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        BladeSectionTitle(stringResource(R.string.dashboard_overview))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DashboardMetricCard(
+                label = stringResource(R.string.nav_my_appointments),
+                value = appointments.toString(),
+                icon = Icons.Default.CalendarMonth,
+                modifier = Modifier.weight(1f)
+            )
+            DashboardMetricCard(
+                label = stringResource(R.string.admin_category_services),
+                value = services.toString(),
+                icon = Icons.Default.ContentCut,
+                accent = BladeInfo,
+                modifier = Modifier.weight(1f)
+            )
+            DashboardMetricCard(
+                label = stringResource(R.string.nav_queue),
+                value = stringResource(if (queueActive) R.string.queue_active else R.string.queue_inactive),
+                icon = Icons.Default.Groups,
+                accent = if (queueActive) BladeSuccess else BladeTextSecondary,
+                modifier = Modifier.weight(1f)
+            )
         }
-        if (barberNames.isNotEmpty()) SectionCard(stringResource(R.string.nav_our_barbers)) {
-            Text(barberNames.joinToString(" · "), color = BladeTextPrimary)
+        if (serviceNames.isNotEmpty()) BladeSectionCard(
+            title = stringResource(R.string.services_available_list),
+            icon = Icons.Default.ContentCut
+        ) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                serviceNames.forEach { service ->
+                    BladeStatusPill(text = service, tone = BladeTone.Gold, icon = Icons.Default.ContentCut)
+                }
+            }
         }
-        if (appointmentRows.isNotEmpty()) SectionCard(stringResource(R.string.nav_my_appointments)) {
-            appointmentRows.forEach { Text(it, color = BladeTextPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
+        if (barberNames.isNotEmpty()) BladeSectionCard(
+            title = stringResource(R.string.nav_our_barbers),
+            icon = Icons.Default.Face
+        ) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                barberNames.forEach { barber ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.width(68.dp)
+                    ) {
+                        BladeAvatar(name = barber, size = 52.dp)
+                        Text(
+                            barber,
+                            color = BladeTextPrimary,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        if (appointmentRows.isNotEmpty()) BladeSectionCard(
+            title = stringResource(R.string.nav_my_appointments),
+            icon = Icons.Default.EventAvailable
+        ) {
+            appointmentRows.forEach { appointment ->
+                BladeInsetRow {
+                    Icon(Icons.Default.EventAvailable, contentDescription = null, tint = BladeGold, modifier = Modifier.size(18.dp))
+                    Text(appointment, color = BladeTextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -64,52 +126,38 @@ fun ClientDashboardSummaryCard(
 @Composable
 fun DashboardErrorBanner(message: String) {
     val localizedMessage = localizedWorkflowMessage(message)
-    Text(
+    BladeNoticeBanner(
         text = localizedMessage,
-        color = BladeError,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        fontSize = 12.sp
+        tone = BladeTone.Danger,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
 
 @Composable
 fun StatCard(modifier: Modifier = Modifier, icon: ImageVector, value: String, label: String) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Icon(icon, contentDescription = null, tint = BladeGold, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(value, color = BladeTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = BladeTextSecondary, fontSize = 12.sp)
-        }
-    }
+    BladeStatTile(label = label, value = value, icon = icon, modifier = modifier)
 }
 
 @Composable
 fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(20.dp))
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(bottom = 12.dp))
-            content()
+    BladeCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 18.dp)
+                    .clip(CircleShape)
+                    .background(BladeGoldBrush)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(title, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
+        content()
     }
 }
 
 @Composable
 fun ListItemMock(title: String, subtitle: String, trailing: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    BladeInsetRow {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = BladeTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(subtitle, color = BladeTextSecondary, fontSize = 12.sp)
