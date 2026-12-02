@@ -6,6 +6,13 @@
     <string name="user">User</string>
     <string name="open_menu">Open menu</string>
     <string name="notifications">Notifications</string>
+    <string name="push_channel_id">bladebarber_updates</string>
+    <string name="push_channel_name">BladeBarber alerts</string>
+    <string name="push_channel_description">Appointment and account updates.</string>
+    <string name="firebase_config_missing">Firebase is not configured in the app.</string>
+    <string name="push_registration_error">Phone notifications could not be enabled: %1$s</string>
+    <string name="push_unregister_error">This device could not be disconnected from notifications.</string>
+    <string name="push_permission_denied">Allow BladeBarber notifications in your phone settings.</string>
     <string name="schedule">Schedule</string>
     <string name="logout">Sign out</string>
     <string name="cancel">Cancel</string>

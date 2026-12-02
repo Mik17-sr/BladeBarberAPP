@@ -37,6 +37,7 @@ import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWor
 import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWorkflowViewModel
 import com.example.bladebarber.features.shared.presentation.views.formatCopAmount
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
+import com.example.bladebarber.features.shared.presentation.views.ProfilePhotoEditor
 import com.example.bladebarber.R
 
 @Composable
@@ -405,6 +406,15 @@ fun BarberWorkflowPanel(
             }
             "EditProfile" -> BarberCard {
                 Text(stringResource(R.string.edit_profile), color = BladeTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                val user = data as? Map<*, *>
+                ProfilePhotoEditor(
+                    currentPhoto = user?.get("photo")?.toString(),
+                    isBusy = busy,
+                    onUpload = { image ->
+                        perform(BarberWorkflowAction.UploadProfilePhoto(image))
+                    },
+                    onError = viewModel::showError
+                )
                 BarberField(stringResource(R.string.workflow_name), name) { name = it }
                 BarberField(stringResource(R.string.workflow_email), email) { email = it }
                 BarberField(stringResource(R.string.workflow_phone), phone) { phone = it }

@@ -6,6 +6,13 @@
     <string name="user">Usuario</string>
     <string name="open_menu">Abrir menú</string>
     <string name="notifications">Notificaciones</string>
+    <string name="push_channel_id">bladebarber_updates</string>
+    <string name="push_channel_name">Avisos de BladeBarber</string>
+    <string name="push_channel_description">Actualizaciones de citas y cuenta.</string>
+    <string name="firebase_config_missing">Falta configurar Firebase en la app.</string>
+    <string name="push_registration_error">No se pudieron activar las notificaciones del teléfono: %1$s</string>
+    <string name="push_unregister_error">No se pudo desvincular el dispositivo de las notificaciones.</string>
+    <string name="push_permission_denied">Permite las notificaciones de BladeBarber en los ajustes del teléfono.</string>
     <string name="schedule">Agenda</string>
     <string name="logout">Cerrar sesión</string>
     <string name="cancel">Cancelar</string>

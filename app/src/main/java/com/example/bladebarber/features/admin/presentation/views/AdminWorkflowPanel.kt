@@ -76,6 +76,7 @@ import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkf
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import com.example.bladebarber.features.shared.presentation.views.ProfilePhotoEditor
 import com.example.bladebarber.features.shared.presentation.views.localizedDataFieldLabel
 import com.example.bladebarber.features.shared.presentation.views.formatCopAmount
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
@@ -287,6 +288,15 @@ fun AdminWorkflowPanel(
                 }
             }
             "ProfileEdit" -> AdminCard(stringResource(R.string.edit_profile)) {
+                val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
+                ProfilePhotoEditor(
+                    currentPhoto = user?.get("photo")?.toString(),
+                    isBusy = busy,
+                    onUpload = { image ->
+                        perform(AdminWorkflowAction.UploadProfilePhoto(image))
+                    },
+                    onError = viewModel::showError
+                )
                 AdminField(stringResource(R.string.workflow_name), name) { name = it }
                 AdminField(stringResource(R.string.auth_username), username) { username = it }
                 AdminField(stringResource(R.string.auth_email), email) { email = it }
@@ -1211,6 +1221,8 @@ fun AdminWorkflowPanel(
 private fun AdminCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     androidx.compose.material3.Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = com.example.bladebarber.core.theme.BladeCardBg)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -46,5 +46,13 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        raise
+    else:
+        pending = db.info.pop("pending_push_notifications", [])
+        if pending:
+            from app.infrastructure.push_notifications import dispatch_pending_notifications
+
+            dispatch_pending_notifications(db, pending)
     finally:
         db.close()

@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BladeBarber - Presentación Propuesta</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-cream: #F4F0EA;
+            --green-primary: #1E5631;
+            --green-light: #4C9A2A;
+            --green-pale: #D4E7C5;
+            --text-dark: #1A3320;
+            --text-muted: #4A6B53;
+            --card-bg: #EAE3D9;
+            --card-hover: #DFD5C5;
+            --gold-accent: #C5A059;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #1A1A1A;
+            color: var(--text-dark);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .presentation-container {
+            width: 92vw;
+            max-width: 1240px;
+            height: 84vh;
+            max-height: 740px;
+            background-color: var(--bg-cream);
+            border-radius: 28px;
+            box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 8px solid #E2D9CD;
+        }
+
+        .slide {
+            display: none;
+            flex: 1;
+            padding: 45px 65px;
+            flex-direction: column;
+            justify-content: space-between;
+            animation: slideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            overflow-y: auto;
+        }
+
+        .slide.active {
+            display: flex;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(15px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Header */
+        .slide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px dashed #D3C8B7;
+            padding-bottom: 12px;
+        }
+
+        .slide-title {
+            font-family: 'DM Serif Display', serif;
+            font-size: 2.2rem;
+            color: var(--green-primary);
+            font-style: italic;
+        }
+
+        .slide-number {
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.4rem;
+            color: var(--green-light);
+        }
+
+        /* Body */
+        .slide-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        h1.main-title {
+            font-family: 'DM Serif Display', serif;
+            font-size: 3.8rem;
+            color: var(--green-primary);
+            font-style: italic;
+            line-height: 1.1;
+            margin-bottom: 15px;
+            letter-spacing: -1px;
+            animation: fadeIn 0.8s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h3 {
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.6rem;
+            color: var(--green-primary);
+            margin-bottom: 12px;
+        }
+
+        p {
+            font-size: 1rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+
+        .highlight {
+            color: var(--green-primary);
+            font-weight: 700;
+        }
+
+        /* Grids & Cards */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .minimal-card {
+            background-color: var(--card-bg);
+            padding: 22px;
+            border-radius: 16px;
+            border: 2px solid #DED4C5;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .minimal-card:hover {
+            transform: translateY(-5px);
+            background-color: var(--card-hover);
+            border-color: var(--green-light);
+            box-shadow: 0 10px 25px rgba(30,86,49,0.1);
+        }
+
+        .minimal-card h4 {
+            font-family: 'DM Serif Display', serif;
+            color: var(--green-primary);
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+        }
+
+        /* UML & Architecture Diagram Boxes */
+        .uml-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .uml-box {
+            background-color: var(--card-bg);
+            border: 2px solid var(--green-primary);
+            border-radius: 12px;
+            padding: 18px;
+            text-align: center;
+            flex: 1;
+            box-shadow: 0 8px 20px rgba(30,86,49,0.08);
+            position: relative;
+            transition: transform 0.3s, background-color 0.3s;
+        }
+
+        .uml-box:hover {
+            transform: translateY(-4px);
+            background-color: var(--card-hover);
+            border-color: var(--green-light);
+        }
+
+        .uml-box::before {
+            content: attr(data-uml-type);
+            display: block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold-accent);
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .uml-box h4 {
+            font-family: 'DM Serif Display', serif;
+            color: var(--green-primary);
+            font-size: 1.1rem;
+            margin-bottom: 6px;
+        }
+
+        .uml-box p {
+            font-size: 0.82rem;
+            margin-bottom: 0;
+            color: var(--text-muted);
+        }
+
+        .uml-connector {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--green-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            position: relative;
+        }
+
+        .uml-connector::after {
+            content: "➔";
+            font-size: 1.5rem;
+            color: var(--green-light);
+            animation: pulseArrow 1.5s infinite;
+        }
+
+        @keyframes pulseArrow {
+            0%, 100% { transform: translateX(0); opacity: 0.7; }
+            50% { transform: translateX(4px); opacity: 1; }
+        }
+
+        /* Lists */
+        ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        li {
+            position: relative;
+            padding-left: 22px;
+            margin-bottom: 10px;
+            color: var(--text-muted);
+            font-size: 0.98rem;
+            line-height: 1.4;
+        }
+
+        li::before {
+            content: "◆";
+            position: absolute;
+            left: 0;
+            color: var(--green-light);
+            font-size: 0.8rem;
+            top: 3px;
+        }
+
+        /* Team styling */
+        .team-list h4 {
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.1rem;
+            color: var(--green-primary);
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .team-list li {
+            font-weight: 600;
+            color: var(--text-dark);
+            font-size: 1.05rem;
+            margin-bottom: 6px;
+        }
+
+        .team-list li::before {
+            display: none;
+        }
+
+        /* Footer navigation */
+        .slide-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 2px dashed #D3C8B7;
+            padding-top: 12px;
+            margin-top: 15px;
+        }
+
+        .nav-btn {
+            background-color: var(--green-primary);
+            color: #F4F0EA;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            background-color: var(--green-light);
+            transform: translateY(-1px);
+        }
+
+        .nav-btn:disabled {
+            background-color: #D3C8B7;
+            color: #8C8275;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .indicators {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #D3C8B7;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .dot.active {
+            background-color: var(--green-primary);
+            width: 22px;
+            border-radius: 4px;
+        }
+
+        /* Barbershop animated SVG */
+        .barber-pole-svg {
+            width: 100%;
+            max-width: 240px;
+            filter: drop-shadow(0 15px 25px rgba(30,86,49,0.2));
+            animation: floatBarber 3.5s ease-in-out infinite;
+        }
+
+        @keyframes floatBarber {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+
+        .spinning-stripes {
+            animation: spinStripes 4s linear infinite;
+        }
+
+        @keyframes spinStripes {
+            from { transform: translateY(0); }
+            to { transform: translateY(60px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="presentation-container">
+
+        <!-- SLIDE 1: Title -->
+        <div class="slide active" id="slide-1">
+            <div class="slide-header">
+                <span style="font-weight: 700; color: var(--green-light); letter-spacing: 2px; text-transform: uppercase; font-size: 0.9rem;">Propuesta de Proyecto</span>
+                <span style="font-weight: 600; color: var(--text-muted); font-size: 0.9rem;">BladeBarber APP</span>
+            </div>
+            <div class="slide-body">
+                <div class="grid-2" style="align-items: center;">
+                    <div>
+                        <h1 class="main-title">BLADE<br>BARBER</h1>
+                        <p style="font-size: 1.1rem; color: var(--green-primary); font-weight: 600; margin-bottom: 20px;">Plataforma Digital de Gestión & Operaciones</p>
+                        <div class="team-list">
+                            <h4>Team Members</h4>
+                            <ul>
+                                <li>Dylan Gerhard Arce Triviño</li>
+                                <li>Tomás David Lancheros Churque</li>
+                                <li>Miguel Ángel Sierra Larrota</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: center;">
+                        <!-- Animated Barber Pole SVG -->
+                        <svg class="barber-pole-svg" viewBox="0 0 300 420" xmlns="http://www.w3.org/2000/svg">
+                            <ellipse cx="150" cy="390" rx="55" ry="12" fill="#1E5631" opacity="0.25"/>
+                            <rect x="118" y="320" width="16" height="60" rx="8" fill="#1E5631"/>
+                            <rect x="166" y="320" width="16" height="60" rx="8" fill="#1E5631"/>
+                            <path d="M100 380 Q118 380 126 368 L134 382 Z" fill="#1E5631"/>
+                            <path d="M166 382 L174 368 Q182 380 200 380 Z" fill="#1E5631"/>
+                            <!-- Top Ball -->
+                            <circle cx="150" cy="50" r="28" fill="#1E5631"/>
+                            <circle cx="141" cy="42" r="7" fill="#FFF" opacity="0.6"/>
+                            <!-- Pole Cylinder -->
+                            <rect x="105" y="85" width="90" height="240" rx="14" fill="#F4F0EA" stroke="#1E5631" stroke-width="6"/>
+                            <!-- Animated Stripes -->
+                            <g clip-path="url(#clip-pole)">
+                                <g class="spinning-stripes">
+                                    <path d="M90 20 L210 80 L210 110 L90 50 Z" fill="#1E5631"/>
+                                    <path d="M90 80 L210 140 L210 170 L90 110 Z" fill="#1E5631"/>
+                                    <path d="M90 140 L210 200 L210 230 L90 170 Z" fill="#1E5631"/>
+                                    <path d="M90 200 L210 260 L210 290 L90 230 Z" fill="#1E5631"/>
+                                    <path d="M90 260 L210 320 L210 350 L90 290 Z" fill="#1E5631"/>
+                                    <path d="M90 320 L210 380 L210 410 L90 350 Z" fill="#1E5631"/>
+                                </g>
+                            </g>
+                            <defs>
+                                <clipPath id="clip-pole">
+                                    <rect x="105" y="85" width="90" height="240" rx="14"/>
+                                </clipPath>
+                            </defs>
+                            <!-- Bottom Ball -->
+                            <circle cx="150" cy="345" r="28" fill="#1E5631"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <span style="font-size: 0.85rem;">BladeBarber</span>
+                <div class="indicators" id="ind-1"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 2: Index -->
+        <div class="slide" id="slide-2">
+            <div class="slide-header">
+                <h2 class="slide-title">Index</h2>
+                <span class="slide-number">02</span>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3" style="grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                    <div class="minimal-card" onclick="goToSlide(3)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">1</span>
+                        <h4>Introduction</h4>
+                        <p style="font-size: 0.9rem;">Business profile & operational structure.</p>
+                    </div>
+                    <div class="minimal-card" onclick="goToSlide(4)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">2</span>
+                        <h4>Problem Statement</h4>
+                        <p style="font-size: 0.9rem;">Disorganization, causes & consequences.</p>
+                    </div>
+                    <div class="minimal-card" onclick="goToSlide(5)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">3</span>
+                        <h4>Project Objectives</h4>
+                        <p style="font-size: 0.9rem;">General & specific operational goals.</p>
+                    </div>
+                    <div class="minimal-card" onclick="goToSlide(6)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">4</span>
+                        <h4>UML Component Flow</h4>
+                        <p style="font-size: 0.9rem;">Client to Backend architecture schema.</p>
+                    </div>
+                    <div class="minimal-card" onclick="goToSlide(7)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">5</span>
+                        <h4>System Perspectives</h4>
+                        <p style="font-size: 0.9rem;">Admin, Barber & Client modules.</p>
+                    </div>
+                    <div class="minimal-card" onclick="goToSlide(8)" style="cursor: pointer;">
+                        <span style="font-family: 'DM Serif Display'; font-size: 1.5rem; color: var(--green-light);">6</span>
+                        <h4>UML MVVM Pattern</h4>
+                        <p style="font-size: 0.9rem;">Android reactive state management.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-2"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 3: Introduction -->
+        <div class="slide" id="slide-3">
+            <div class="slide-header">
+                <h2 class="slide-title">Introduction</h2>
+                <span class="slide-number">03</span>
+            </div>
+            <div class="slide-body">
+                <h3>Blade Barber: Digital Ecosystem</h3>
+                <div class="grid-2">
+                    <ul>
+                        <li><strong class="highlight">Business Profile:</strong> Personal care services for men of all ages.</li>
+                        <li><strong class="highlight">Operational Structure:</strong> Owner-operator assisted by 1–2 professional barbers.</li>
+                        <li><strong class="highlight">Core Challenge:</strong> Fully manual administration (paper notes and memory).</li>
+                        <li><strong class="highlight">Strategic Solution:</strong> Streamlined Android app to digitalize core operations.</li>
+                    </ul>
+                    <div class="minimal-card" style="background-color: #DFD5C5; text-align: center; padding: 30px;">
+                        <h4 style="font-size: 1.5rem; color: var(--green-primary); margin-bottom: 5px;">100% Digital</h4>
+                        <p style="font-size: 0.95rem; margin-bottom: 0;">Eliminating paper friction between clients, barbers, and administration.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-3"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 4: Problem Statement -->
+        <div class="slide" id="slide-4">
+            <div class="slide-header">
+                <h2 class="slide-title">Problem Statement</h2>
+                <span class="slide-number">04</span>
+            </div>
+            <div class="slide-body">
+                <p style="font-size: 1.1rem; margin-bottom: 20px;"><strong class="highlight">Core Problem:</strong> Operational disorganization caused by fully manual management, reducing efficiency and damaging customer experience.</p>
+                <div class="grid-2">
+                    <div class="minimal-card">
+                        <h4>Key Causes</h4>
+                        <ul>
+                            <li>Lack of self-service booking.</li>
+                            <li>Verbal/paper turn assignments.</li>
+                            <li>Unmonitored inventory & cash.</li>
+                            <li>Owner operational overload.</li>
+                        </ul>
+                    </div>
+                    <div class="minimal-card">
+                        <h4>Major Consequences</h4>
+                        <ul>
+                            <li>Long waiting times & lost bookings.</li>
+                            <li>Financial blindness & unknown profits.</li>
+                            <li>No personalized customer history.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-4"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 5: UML Component Flow Diagram -->
+        <div class="slide" id="slide-5">
+            <div class="slide-header">
+                <h2 class="slide-title">UML Component Flow</h2>
+                <span class="slide-number">05</span>
+            </div>
+            <div class="slide-body">
+                <p style="margin-bottom: 15px; text-align: center;">Diagrama UML de despliegue y componentes de la solución:</p>
+
+                <div class="uml-diagram">
+                    <div class="uml-box" data-uml-type="Client Component">
+                        <h4>Android App</h4>
+                        <p>Jetpack Compose UI<br>Client, Barber & Admin Views</p>
+                    </div>
+                    <div class="uml-connector"><span>HTTPS / JWT</span></div>
+                    <div class="uml-box" data-uml-type="Server Component">
+                        <h4>FastAPI Backend</h4>
+                        <p>REST Endpoints<br>Auth & Business Logic</p>
+                    </div>
+                    <div class="uml-connector"><span>SQLAlchemy</span></div>
+                    <div class="uml-box" data-uml-type="Database Component">
+                        <h4>PostgreSQL</h4>
+                        <p>Supabase Cloud<br>Alembic Migrations</p>
+                    </div>
+                </div>
+
+                <div class="minimal-card" style="background-color: #DFD5C5; margin-top: 15px; padding: 12px; text-align: center;">
+                    <p style="font-size: 0.9rem; margin-bottom: 0; color: var(--green-primary); font-weight: 600;">
+                        Arquitectura cliente-servidor desacoplada con seguridad basada en tokens JWT y validación estricta de esquemas.
+                    </p>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-5"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 6: System Perspectives -->
+        <div class="slide" id="slide-6">
+            <div class="slide-header">
+                <h2 class="slide-title">System Perspectives</h2>
+                <span class="slide-number">06</span>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="minimal-card">
+                        <h4>Admin Module</h4>
+                        <p>Analytics dashboard, real-time revenue reports, inventory alerts, expense logging, and commission rules.</p>
+                    </div>
+                    <div class="minimal-card">
+                        <h4>Barber Module</h4>
+                        <p>Schedule management, active queue turn starting/finishing, lunch breaks, and availability notices.</p>
+                    </div>
+                    <div class="minimal-card">
+                        <h4>Client & Games</h4>
+                        <p>4-step appointment booking, loyalty rewards, community wall, plus Barber Slice and Barber Slots mini-games.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-6"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 7: UML MVVM Pattern -->
+        <div class="slide" id="slide-7">
+            <div class="slide-header">
+                <h2 class="slide-title">UML MVVM Architecture</h2>
+                <span class="slide-number">07</span>
+            </div>
+            <div class="slide-body">
+                <p style="margin-bottom: 15px; text-align: center;">Diagrama UML de clases y flujo reactivo MVVM:</p>
+
+                <div class="uml-diagram">
+                    <div class="uml-box" data-uml-type="Presentation Layer">
+                        <h4>View (Compose)</h4>
+                        <p>UI Declarativa<br>Screens & Composables</p>
+                    </div>
+                    <div class="uml-connector"><span>StateFlow</span></div>
+                    <div class="uml-box" data-uml-type="State Management">
+                        <h4>ViewModel</h4>
+                        <p>Coroutines &<br>Business Logic State</p>
+                    </div>
+                    <div class="uml-connector"><span>Suspend Fun</span></div>
+                    <div class="uml-box" data-uml-type="Data Layer">
+                        <h4>Model / Repository</h4>
+                        <p>Retrofit Client &<br>Local State Caching</p>
+                    </div>
+                </div>
+
+                <div class="minimal-card" style="background-color: #DFD5C5; margin-top: 15px; padding: 12px; text-align: center;">
+                    <p style="font-size: 0.9rem; margin-bottom: 0; color: var(--green-primary); font-weight: 600;">
+                        Separación estricta de responsabilidades garantizando robustez ante cambios de ciclo de vida.
+                    </p>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-7"></div>
+                <button class="nav-btn" onclick="nextSlide()">Siguiente →</button>
+            </div>
+        </div>
+
+        <!-- SLIDE 8: Q&A -->
+        <div class="slide" id="slide-8">
+            <div class="slide-header">
+                <h2 class="slide-title">Conclusion & Q&A</h2>
+                <span class="slide-number">08</span>
+            </div>
+            <div class="slide-body" style="text-align: center; justify-content: center;">
+                <h1 style="font-family: 'DM Serif Display'; font-style: italic; color: var(--green-primary); font-size: 3.5rem; margin-bottom: 15px;">¿Questions?</h1>
+                <p style="font-size: 1.1rem; max-width: 600px; margin: 0 auto 25px auto;">Thank you very much for your attention and support throughout the project development.</p>
+                <div style="display: flex; justify-content: center; gap: 15px;">
+                    <span style="background-color: var(--card-bg); border: 2px solid var(--green-primary); padding: 8px 18px; border-radius: 20px; font-weight: 600; font-size: 0.9rem;">Jetpack Compose</span>
+                    <span style="background-color: var(--card-bg); border: 2px solid var(--green-primary); padding: 8px 18px; border-radius: 20px; font-weight: 600; font-size: 0.9rem;">FastAPI</span>
+                    <span style="background-color: var(--card-bg); border: 2px solid var(--green-primary); padding: 8px 18px; border-radius: 20px; font-weight: 600; font-size: 0.9rem;">PostgreSQL</span>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+                <div class="indicators" id="ind-8"></div>
+                <button class="nav-btn" disabled>Siguiente →</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentSlide = 1;
+        const totalSlides = 8;
+
+        function updateSlides() {
+            document.querySelectorAll('.slide').forEach(slide => slide.classList.remove('active'));
+            document.getElementById(`slide-${currentSlide}`).classList.add('active');
+
+            for (let i = 1; i <= totalSlides; i++) {
+                const ind = document.getElementById(`ind-${i}`);
+                if (ind) {
+                    ind.innerHTML = '';
+                    for (let s = 1; s <= totalSlides; s++) {
+                        const dot = document.createElement('div');
+                        dot.className = `dot ${s === currentSlide ? 'active' : ''}`;
+                        dot.onclick = () => goToSlide(s);
+                        ind.appendChild(dot);
+                    }
+                }
+            }
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides) { currentSlide++; updateSlides(); }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 1) { currentSlide--; updateSlides(); }
+        }
+
+        function goToSlide(n) {
+            currentSlide = n;
+            updateSlides();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'PageDown') nextSlide();
+            if (e.key === 'ArrowLeft' || e.key === 'PageUp') prevSlide();
+        });
+
+        updateSlides();
+    </script>
+</body>
+</html>

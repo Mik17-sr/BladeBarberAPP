@@ -314,5 +314,5 @@ fun ChangePassPanel() {
     }
 }
 
-val VioletPrimary = Color(0xFF8B5CF6)
+val VioletPrimary = BladeGold
 val GreenAccent = Color(0xFF10B981)

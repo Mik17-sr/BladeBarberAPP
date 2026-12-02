@@ -43,6 +43,8 @@ HTTP sin cifrar solo se habilita en el manifest de debug. No publiques credencia
 
 El código FastAPI, Alembic y pytest está en [`backend/`](./backend/). La guía local, configuración y contrato detallado para Android están en [`backend/README.md`](./backend/README.md). La especificación OpenAPI servida por la API (`/openapi.json`) es la referencia completa para esquemas de entrada y salida.
 
+El diagrama por módulos y el catálogo de endpoints consumidos por Android están en [`docs/api-endpoints.md`](./docs/api-endpoints.md).
+
 Para iniciar la API localmente, desde la raíz del repositorio:
 
 ```powershell

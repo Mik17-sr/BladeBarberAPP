@@ -77,7 +77,8 @@ fun StatCard(modifier: Modifier = Modifier, icon: ImageVector, value: String, la
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Icon(icon, contentDescription = null, tint = BladeGold, modifier = Modifier.size(24.dp))
@@ -92,8 +93,9 @@ fun StatCard(modifier: Modifier = Modifier, icon: ImageVector, value: String, la
 fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(16.dp))
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(20.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, color = BladeTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(bottom = 12.dp))

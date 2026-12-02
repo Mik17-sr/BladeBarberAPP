@@ -55,6 +55,7 @@ sealed interface ClientWorkflowAction {
         val content: RequestBody,
         val image: MultipartBody.Part?
     ) : ClientWorkflowAction
+    data class UploadProfilePhoto(val image: MultipartBody.Part) : ClientWorkflowAction
     object MarkAllNotificationsRead : ClientWorkflowAction
     data class MarkNotificationRead(val id: Int) : ClientWorkflowAction
 }
@@ -401,6 +402,7 @@ class ClientWorkflowViewModel(
         } else {
             sharedApi.updatePost(action.postId, action.content, action.image)
         }
+        is ClientWorkflowAction.UploadProfilePhoto -> sharedApi.uploadProfilePhoto(action.image)
         ClientWorkflowAction.MarkAllNotificationsRead -> sharedApi.markAllNotificationsRead()
         is ClientWorkflowAction.MarkNotificationRead -> sharedApi.markNotificationRead(action.id)
     }

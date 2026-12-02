@@ -213,7 +213,12 @@ fun ClientDashboardScreen(
                             Icon(Icons.Default.DateRange, contentDescription = stringResource(R.string.nav_book_appointment), tint = BladeTextSecondary)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BladeCardBg)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BladeCardBg,
+                        titleContentColor = BladeTextPrimary,
+                        navigationIconContentColor = BladeGold,
+                        actionIconContentColor = BladeGold
+                    )
                 )
             }
         ) { padding ->

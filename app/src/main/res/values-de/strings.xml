@@ -6,6 +6,13 @@
     <string name="user">Benutzer</string>
     <string name="open_menu">Menü öffnen</string>
     <string name="notifications">Benachrichtigungen</string>
+    <string name="push_channel_id">bladebarber_updates</string>
+    <string name="push_channel_name">BladeBarber-Benachrichtigungen</string>
+    <string name="push_channel_description">Aktualisierungen zu Terminen und Konto.</string>
+    <string name="firebase_config_missing">Firebase ist in der App nicht konfiguriert.</string>
+    <string name="push_registration_error">Telefonbenachrichtigungen konnten nicht aktiviert werden: %1$s</string>
+    <string name="push_unregister_error">Dieses Gerät konnte nicht von Benachrichtigungen getrennt werden.</string>
+    <string name="push_permission_denied">Erlaube BladeBarber-Benachrichtigungen in den Telefoneinstellungen.</string>
     <string name="schedule">Zeitplan</string>
     <string name="logout">Abmelden</string>
     <string name="cancel">Abbrechen</string>

@@ -45,6 +45,7 @@ import com.example.bladebarber.features.client.presentation.viewmodels.ClientWor
 import com.example.bladebarber.features.shared.data.datasources.remote.createPostImagePart
 import com.example.bladebarber.features.shared.presentation.views.PostImage
 import com.example.bladebarber.features.shared.presentation.views.PostImagePicker
+import com.example.bladebarber.features.shared.presentation.views.ProfilePhotoEditor
 import com.example.bladebarber.features.shared.presentation.views.localizedDataFieldLabel
 import com.example.bladebarber.features.shared.presentation.views.localizedWorkflowMessage
 import okhttp3.MediaType.Companion.toMediaType
@@ -164,6 +165,15 @@ fun ClientWorkflowPanel(
                 }
             }
             "profile-edit" -> SectionCard(stringResource(R.string.edit_profile)) {
+                val user = (data as? Map<*, *>)?.get("user") as? Map<*, *>
+                ProfilePhotoEditor(
+                    currentPhoto = user?.get("photo")?.toString(),
+                    isBusy = busy,
+                    onUpload = { image ->
+                        perform(ClientWorkflowAction.UploadProfilePhoto(image))
+                    },
+                    onError = viewModel::showError
+                )
                 FormField(stringResource(R.string.workflow_name), profileName) { profileName = it }
                 FormField(stringResource(R.string.workflow_username), profileUsername) { profileUsername = it }
                 FormField(stringResource(R.string.workflow_email), profileEmail) { profileEmail = it }

@@ -63,6 +63,7 @@ sealed interface AdminWorkflowAction {
         val content: RequestBody,
         val image: MultipartBody.Part?
     ) : AdminWorkflowAction
+    data class UploadProfilePhoto(val image: MultipartBody.Part) : AdminWorkflowAction
     data class ToggleBarber(val id: Int) : AdminWorkflowAction
     data class CreateBarber(val request: CreateBarberRequest) : AdminWorkflowAction
     data class RespondToNotice(val id: Int, val request: AvailabilityNoticeDecisionRequest) : AdminWorkflowAction
@@ -280,6 +281,7 @@ class AdminWorkflowViewModel(
             if (action.postId == null) sharedApi.createPost(action.content, action.image)
             else sharedApi.updatePost(action.postId, action.content, action.image)
         }
+        is AdminWorkflowAction.UploadProfilePhoto -> sharedApi.uploadProfilePhoto(action.image)
         is AdminWorkflowAction.ToggleBarber -> adminApi.toggleBarber(action.id)
         is AdminWorkflowAction.CreateBarber -> adminApi.createBarber(action.request)
         is AdminWorkflowAction.RespondToNotice ->

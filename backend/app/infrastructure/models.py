@@ -389,6 +389,17 @@ class ApiToken(Base):
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class DeviceToken(TimestampMixin, Base):
+    __tablename__ = "device_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token: Mapped[str] = mapped_column(String(512), unique=True, nullable=False)
+
+
 class PasswordReset(Base):
     __tablename__ = "password_resets"
     email: Mapped[str] = mapped_column(String(255), primary_key=True)

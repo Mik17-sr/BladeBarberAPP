@@ -148,7 +148,12 @@ fun BarberDashboardScreen(
                             Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.notifications), tint = BladeTextSecondary)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BladeCardBg)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BladeCardBg,
+                        titleContentColor = BladeTextPrimary,
+                        navigationIconContentColor = BladeGold,
+                        actionIconContentColor = BladeGold
+                    )
                 )
             }
         ) { padding ->

@@ -1,6 +1,7 @@
 import smtplib
 import uuid
 from datetime import datetime, timedelta
+from html import escape
 from email.message import EmailMessage
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -108,13 +109,74 @@ def request_password_reset(body: dict, db: Session = Depends(get_db)):
         reset.expires_at = utc_now() + timedelta(minutes=30)
     db.commit()
     message = EmailMessage()
-    message["Subject"] = "BladeBarber password reset"
+    message["Subject"] = "Restablece tu contraseña | BladeBarber"
     message["From"] = settings.smtp_from
     message["To"] = email
     message.set_content(
-        "You requested a password reset.\n"
-        f"One-time token (valid for 30 minutes): {raw_token}\n"
-        "Submit it to POST /auth/password/reset along with your email and new password."
+        "Hola,\n\n"
+        "Recibimos una solicitud para cambiar la contraseña de tu cuenta de BladeBarber.\n\n"
+        f"Código de seguridad: {raw_token}\n\n"
+        "Ingresa este código en la pantalla de recuperación de la app. "
+        "Por seguridad, vence en 30 minutos y solo se puede usar una vez.\n\n"
+        "Si no solicitaste este cambio, puedes ignorar este correo; tu contraseña seguirá igual.\n\n"
+        "El equipo de BladeBarber"
+    )
+    safe_token = escape(raw_token)
+    message.add_alternative(
+        f"""\
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Restablece tu contraseña | BladeBarber</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f2f0eb;font-family:Arial,Helvetica,sans-serif;color:#242321;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+      Tu código de seguridad de BladeBarber vence en 30 minutos.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f0eb;">
+      <tr>
+        <td align="center" style="padding:36px 16px;">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="padding:28px 36px;background-color:#171715;border-bottom:4px solid #c9a84c;">
+                <p style="margin:0;color:#e3c56f;font-size:13px;font-weight:bold;letter-spacing:3px;">BLADEBARBER</p>
+                <p style="margin:8px 0 0;color:#c5c2bb;font-size:13px;">Estilo, cuidado y confianza.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:38px 36px 32px;">
+                <p style="margin:0 0 10px;color:#a27f28;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;">Seguridad de tu cuenta</p>
+                <h1 style="margin:0 0 16px;color:#20201e;font-size:28px;line-height:1.25;">Restablece tu contraseña</h1>
+                <p style="margin:0 0 14px;color:#55534e;font-size:16px;line-height:1.6;">Hola,</p>
+                <p style="margin:0 0 24px;color:#55534e;font-size:16px;line-height:1.6;">Recibimos una solicitud para cambiar la contraseña de tu cuenta. Ingresa este código en la pantalla de recuperación de la app:</p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td align="center" style="padding:20px 12px;background-color:#f8f6f0;border:1px solid #e8dfc7;border-radius:10px;">
+                      <span style="color:#29271f;font-family:Consolas,'Courier New',monospace;font-size:24px;font-weight:bold;letter-spacing:3px;word-break:break-all;">{safe_token}</span>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:20px 0 0;color:#6b675e;font-size:14px;line-height:1.6;"><strong>Este código vence en 30 minutos</strong> y solo se puede usar una vez.</p>
+                <p style="margin:14px 0 0;color:#6b675e;font-size:14px;line-height:1.6;">Si no solicitaste este cambio, ignora este correo. Tu contraseña seguirá igual.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 36px;background-color:#f8f7f4;border-top:1px solid #ece9e2;">
+                <p style="margin:0;color:#77736a;font-size:12px;line-height:1.6;">Este mensaje fue enviado automáticamente para proteger tu cuenta. No respondas a este correo.</p>
+                <p style="margin:10px 0 0;color:#a27f28;font-size:12px;font-weight:bold;letter-spacing:1px;">EL EQUIPO DE BLADEBARBER</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
+""",
+        subtype="html",
     )
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
@@ -135,7 +197,7 @@ def request_password_reset(body: dict, db: Session = Depends(get_db)):
 
 @router.get("/auth/password/reset/{token}")
 def reset_password_info(token: str):
-    return {"message": "Submit the token to POST /auth/password/reset to complete the reset."}
+    return {"message": "Use the password recovery form in the app to choose a new password."}
 
 
 @router.post("/auth/password/reset")

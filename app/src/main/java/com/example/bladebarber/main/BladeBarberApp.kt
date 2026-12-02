@@ -42,6 +42,7 @@ import com.example.bladebarber.core.error.AppException
 import com.example.bladebarber.core.theme.BladeBarberTheme
 import com.example.bladebarber.features.admin.presentation.views.AdminDashboardScreen
 import com.example.bladebarber.features.admin.presentation.viewmodels.AdminWorkflowViewModel
+import com.example.bladebarber.features.shared.data.datasources.remote.DeviceTokenRequest
 import com.example.bladebarber.features.auth.domain.entities.AuthSession
 import com.example.bladebarber.features.auth.domain.entities.UserRole
 import com.example.bladebarber.features.auth.presentation.viewmodels.ForgotPasswordViewModel
@@ -55,7 +56,13 @@ import com.example.bladebarber.features.barber.presentation.viewmodels.BarberWor
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientDashboardViewModel
 import com.example.bladebarber.features.client.presentation.viewmodels.ClientWorkflowViewModel
 import com.example.bladebarber.features.client.presentation.views.ClientDashboardRoute
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BladeBarberApp(container: AppContainer) {
@@ -79,6 +86,38 @@ fun BladeBarberApp(container: AppContainer) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val factory = remember(container) { AppViewModelFactory(container) }
+    val registerPushToken: () -> Unit = {
+        scope.launch {
+            try {
+                val firebaseApp = FirebaseApp.initializeApp(context)
+                    ?: throw IllegalStateException(context.getString(R.string.firebase_config_missing))
+                val token = withContext(Dispatchers.IO) {
+                    Tasks.await(FirebaseMessaging.getInstance().token)
+                }
+                container.sharedApi.registerDeviceToken(DeviceTokenRequest(token))
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                snackbarHostState.showSnackbar(
+                    context.getString(
+                        R.string.push_registration_error,
+                        exception.localizedMessage ?: context.getString(R.string.error_unexpected)
+                    )
+                )
+            }
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            registerPushToken()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.push_permission_denied))
+            }
+        }
+    }
 
     BladeBarberTheme {
         Scaffold(
@@ -119,6 +158,15 @@ fun BladeBarberApp(container: AppContainer) {
                         onNavigateRegister = { navController.navigate("register") },
                         onNavigateForgot = { navController.navigate("forgot") },
                         onLoginSuccess = { session ->
+                            if (
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                registerPushToken()
+                            }
                             val route = dashboardRoute(session)
                             navController.navigate(
                                 "$route/${Uri.encode(session.user.name)}"
@@ -154,7 +202,8 @@ fun BladeBarberApp(container: AppContainer) {
                                 container,
                                 navController,
                                 snackbarHostState,
-                                scope
+                                scope,
+                                context
                             )
                         }
                     )
@@ -172,7 +221,8 @@ fun BladeBarberApp(container: AppContainer) {
                                 container,
                                 navController,
                                 snackbarHostState,
-                                scope
+                                scope,
+                                context
                             )
                         }
                     )
@@ -190,7 +240,8 @@ fun BladeBarberApp(container: AppContainer) {
                                 container,
                                 navController,
                                 snackbarHostState,
-                                scope
+                                scope,
+                                context
                             )
                         },
                         viewModel = viewModel,
@@ -230,10 +281,24 @@ private fun logoutAndReturn(
     container: AppContainer,
     navController: androidx.navigation.NavHostController,
     snackbarHostState: SnackbarHostState,
-    scope: kotlinx.coroutines.CoroutineScope
+    scope: kotlinx.coroutines.CoroutineScope,
+    context: android.content.Context
 ) {
     scope.launch {
         var errorMessage: String? = null
+        try {
+            val firebaseApp = FirebaseApp.initializeApp(context)
+            if (firebaseApp != null) {
+                val token = withContext(Dispatchers.IO) {
+                    Tasks.await(FirebaseMessaging.getInstance().token)
+                }
+                container.sharedApi.unregisterDeviceToken(DeviceTokenRequest(token))
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            errorMessage = context.getString(R.string.push_unregister_error)
+        }
         try {
             container.logoutUseCase()
         } catch (exception: AppException) {

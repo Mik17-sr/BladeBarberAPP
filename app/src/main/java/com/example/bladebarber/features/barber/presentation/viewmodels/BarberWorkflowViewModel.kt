@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.MultipartBody
 
 data class BarberWorkflowUiState(
     val data: Any? = null,
@@ -36,6 +37,7 @@ sealed interface BarberWorkflowAction {
     data class MarkNotificationRead(val id: Int) : BarberWorkflowAction
     data class UpdateProfile(val body: Map<String, Any?>) : BarberWorkflowAction
     data class UpdatePassword(val body: Map<String, String>) : BarberWorkflowAction
+    data class UploadProfilePhoto(val image: MultipartBody.Part) : BarberWorkflowAction
 }
 
 sealed interface BarberQueueAction {
@@ -198,6 +200,7 @@ class BarberWorkflowViewModel(
         is BarberWorkflowAction.MarkNotificationRead -> sharedApi.markNotificationRead(action.id)
         is BarberWorkflowAction.UpdateProfile -> barberApi.updateProfile(action.body)
         is BarberWorkflowAction.UpdatePassword -> barberApi.updatePassword(action.body)
+        is BarberWorkflowAction.UploadProfilePhoto -> sharedApi.uploadProfilePhoto(action.image)
     }
 
     private fun Any?.asInt(): Int? = (this as? Number)?.toInt()

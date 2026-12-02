@@ -36,8 +36,9 @@ internal fun ScreenHeading(title: String, subtitle: String) {
 internal fun BarberCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = BladeCardBg),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(14.dp))
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, BladeBorder, RoundedCornerShape(20.dp))
     ) { Column(Modifier.padding(16.dp), content = content) }
 }
 
@@ -52,14 +53,14 @@ internal fun BarberInput(value: String, onValueChange: (String) -> Unit, label: 
         minLines = minLines,
         singleLine = minLines == 1 && !isPassword,
         visualTransformation = if (isPassword) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = BladeGold, unfocusedBorderColor = BladeBorder, focusedLabelColor = BladeGold, unfocusedLabelColor = BladeTextSecondary, cursorColor = BladeGold)
     )
 }
 
 @Composable
 internal fun GoldButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = BladeGold, contentColor = Color.Black)) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = BladeGold, contentColor = Color.Black)) {
         Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }

@@ -53,6 +53,10 @@ class PasswordResetInput(InputModel):
         return self
 
 
+class DeviceTokenInput(InputModel):
+    token: str = Field(min_length=20, max_length=512)
+
+
 class UserOut(APIModel):
     user_id: int
     name: str

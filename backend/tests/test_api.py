@@ -6,10 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.api.routes import shared as shared_routes
 from app.infrastructure.database import Base, SessionLocal, engine, normalize_database_url, utc_now
 from app.core.config import Settings, settings
 from app.core.security import hash_password, hash_token
-from app.api.routes.shared import IMAGE_DIR
+from app.application import common
+from app.infrastructure.media_storage import MediaStorageNotConfigured
 from app.infrastructure.models import (
     Administrator,
     Appointment,
@@ -183,7 +185,22 @@ def test_admin_can_create_barber_with_validated_payload(client: TestClient):
     assert invalid.status_code == 422
 
 
-def test_post_images_can_be_uploaded_served_replaced_and_deleted(client: TestClient):
+def test_post_images_are_uploaded_replaced_and_deleted_in_supabase(client: TestClient, monkeypatch):
+    stored_objects = {}
+
+    async def fake_upload(object_path: str, content: bytes, content_type: str):
+        stored_objects[object_path] = content
+
+    async def fake_delete(object_path: str):
+        stored_objects.pop(object_path, None)
+
+    monkeypatch.setattr(shared_routes, "upload_media", fake_upload)
+    monkeypatch.setattr(shared_routes, "delete_media", fake_delete)
+    monkeypatch.setattr(
+        shared_routes,
+        "public_media_url",
+        lambda value: f"https://media.example/{value}" if value and value.startswith("posts/") else value,
+    )
     token = register_and_login(client)
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -196,10 +213,10 @@ def test_post_images_can_be_uploaded_served_replaced_and_deleted(client: TestCli
 
     assert created.status_code == 201
     post_id = created.json()["post_id"]
-    first_path = client.get("/posts", headers=headers).json()[0]["images"][0]
-    first_file = IMAGE_DIR / first_path.rsplit("/", 1)[-1]
-    assert client.get(f"/{first_path}").content == b"first-image"
-    assert first_file.is_file()
+    first_url = client.get("/posts", headers=headers).json()[0]["images"][0]
+    first_path = first_url.removeprefix("https://media.example/")
+    assert first_path in stored_objects
+    assert stored_objects[first_path] == b"first-image"
 
     updated = client.put(
         f"/posts/{post_id}",
@@ -208,15 +225,77 @@ def test_post_images_can_be_uploaded_served_replaced_and_deleted(client: TestCli
         files={"image": ("second.jpg", b"second-image", "image/jpeg")},
     )
     assert updated.status_code == 200
-    second_path = client.get("/posts", headers=headers).json()[0]["images"][0]
-    second_file = IMAGE_DIR / second_path.rsplit("/", 1)[-1]
+    second_url = client.get("/posts", headers=headers).json()[0]["images"][0]
+    second_path = second_url.removeprefix("https://media.example/")
     assert second_path != first_path
-    assert not first_file.exists()
-    assert client.get(f"/{second_path}").content == b"second-image"
+    assert first_path not in stored_objects
+    assert stored_objects[second_path] == b"second-image"
 
     deleted = client.delete(f"/posts/{post_id}", headers=headers)
     assert deleted.status_code == 200
-    assert not second_file.exists()
+    assert second_path not in stored_objects
+
+
+def test_profile_photo_is_stored_in_supabase_for_authenticated_user(
+    client: TestClient,
+    monkeypatch,
+):
+    stored_objects = {}
+
+    async def fake_upload(object_path: str, content: bytes, content_type: str):
+        stored_objects[object_path] = content
+
+    async def fake_delete(object_path: str):
+        stored_objects.pop(object_path, None)
+
+    public_url = lambda value: (
+        f"https://media.example/{value}"
+        if value and value.startswith(("posts/", "profiles/"))
+        else value
+    )
+    monkeypatch.setattr(shared_routes, "upload_media", fake_upload)
+    monkeypatch.setattr(shared_routes, "delete_media", fake_delete)
+    monkeypatch.setattr(shared_routes, "public_media_url", public_url)
+    monkeypatch.setattr(common, "public_media_url", public_url)
+    headers = {"Authorization": f"Bearer {register_and_login(client)}"}
+
+    first = client.put(
+        "/profile/photo",
+        headers=headers,
+        files={"image": ("avatar.png", b"profile-image", "image/png")},
+    )
+    assert first.status_code == 200
+    first_key = first.json()["photo"].removeprefix("https://media.example/")
+    assert first_key.startswith("profiles/")
+    assert stored_objects[first_key] == b"profile-image"
+
+    second = client.put(
+        "/profile/photo",
+        headers=headers,
+        files={"image": ("avatar.webp", b"new-profile-image", "image/webp")},
+    )
+    assert second.status_code == 200
+    second_key = second.json()["photo"].removeprefix("https://media.example/")
+    assert second_key in stored_objects
+    assert first_key not in stored_objects
+
+
+def test_post_image_upload_requires_server_storage_configuration(
+    client: TestClient,
+    monkeypatch,
+):
+    async def reject_upload(*args, **kwargs):
+        raise MediaStorageNotConfigured("storage is not configured")
+
+    monkeypatch.setattr(shared_routes, "upload_media", reject_upload)
+    headers = {"Authorization": f"Bearer {register_and_login(client)}"}
+    response = client.post(
+        "/posts",
+        headers=headers,
+        data={"content": "Photo post"},
+        files={"image": ("photo.jpg", b"photo", "image/jpeg")},
+    )
+    assert response.status_code == 503
 
 
 def test_posts_only_offer_edit_actions_to_the_owner_or_admin(client: TestClient):
@@ -282,6 +361,9 @@ def test_routes_are_english_and_complete(client: TestClient):
         ("DELETE", "/posts/{id}"), ("PUT", "/posts/{id}"),
         ("GET", "/notifications"), ("PATCH", "/notifications/read-all"),
         ("PATCH", "/notifications/{id}/read"),
+        ("PUT", "/notifications/device-token"),
+        ("DELETE", "/notifications/device-token"),
+        ("PUT", "/profile/photo"),
         ("GET", "/admin/profile"), ("PUT", "/admin/profile"), ("PUT", "/admin/password"),
         ("POST", "/admin/barbers"), ("PATCH", "/admin/barbers/{id}/status"),
         ("GET", "/admin/schedules/{barber_id}"), ("PUT", "/admin/schedules"),
@@ -493,9 +575,18 @@ def test_password_reset_sends_token_and_revokes_existing_sessions(client: TestCl
     assert requested.json() == unknown.json()
     assert len(sent_messages) == 1
     assert sent_messages[0]["To"] == "client@example.com"
-    raw_token = sent_messages[0].get_content().split(
-        "One-time token (valid for 30 minutes): ", 1
-    )[1].splitlines()[0]
+    assert sent_messages[0]["Subject"] == "Restablece tu contraseña | BladeBarber"
+    plain_body = sent_messages[0].get_body(preferencelist=("plain",)).get_content()
+    html_body = sent_messages[0].get_body(preferencelist=("html",)).get_content()
+    assert "POST /auth/password/reset" not in plain_body
+    assert "/auth/password/reset" not in html_body
+    assert "Restablece tu contraseña" in html_body
+    raw_token = plain_body.split("Código de seguridad: ", 1)[1].splitlines()[0]
+    assert raw_token in html_body
+    assert "vence en 30 minutos" in plain_body
+    reset_info = client.get("/auth/password/reset/example-token")
+    assert reset_info.status_code == 200
+    assert "/auth/password/reset" not in reset_info.json()["message"]
 
     db = SessionLocal()
     try:
@@ -1421,6 +1512,67 @@ def test_notifications_are_private_and_read_operations_are_persisted(client: Tes
     assert client.patch(f"/notifications/{first_note_id}/read", headers=first_headers).status_code == 200
     assert client.patch("/notifications/read-all", headers=second_headers).status_code == 200
     assert client.get("/notifications", headers=second_headers).json()["unread_count"] == 0
+
+
+def test_device_token_registration_requires_auth_and_is_idempotent(client: TestClient):
+    token = register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    request = {"token": "firebase-device-token-value-123456"}
+
+    assert client.put("/notifications/device-token", json=request).status_code == 401
+    first = client.put("/notifications/device-token", headers=headers, json=request)
+    second = client.put("/notifications/device-token", headers=headers, json=request)
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["message"] == "Device registered for phone notifications."
+    from app.infrastructure.models import DeviceToken
+
+    with SessionLocal() as db:
+        rows = db.query(DeviceToken).filter_by(token=request["token"]).all()
+        assert len(rows) == 1
+
+
+def test_device_token_can_only_be_unregistered_by_its_owner(client: TestClient):
+    first_token = register_and_login(client)
+    first_headers = {"Authorization": f"Bearer {first_token}"}
+    request = {"token": "firebase-device-token-value-654321"}
+    assert client.put(
+        "/notifications/device-token", headers=first_headers, json=request
+    ).status_code == 200
+
+    registered = client.post("/auth/register", json={
+        "name": "Second Client",
+        "username": "second_device_owner",
+        "email": "second@example.com",
+        "phone": "3001234568",
+        "password": "password123",
+        "password_confirmation": "password123",
+    })
+    assert registered.status_code == 201
+    second_token = client.post(
+        "/auth/login",
+        json={"username": "second_device_owner", "password": "password123"},
+    ).json()["access_token"]
+    second_headers = {"Authorization": f"Bearer {second_token}"}
+    assert client.request(
+        "DELETE",
+        "/notifications/device-token",
+        headers=second_headers,
+        json=request,
+    ).status_code == 200
+
+    from app.infrastructure.models import DeviceToken
+
+    with SessionLocal() as db:
+        assert db.query(DeviceToken).filter_by(token=request["token"]).count() == 1
+    assert client.request(
+        "DELETE",
+        "/notifications/device-token",
+        headers=first_headers,
+        json=request,
+    ).status_code == 200
+    with SessionLocal() as db:
+        assert db.query(DeviceToken).filter_by(token=request["token"]).count() == 0
 
 
 def test_advance_cancellation_notice_cancels_and_notifies_affected_client(client: TestClient):

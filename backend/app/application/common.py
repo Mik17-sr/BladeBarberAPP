@@ -13,6 +13,7 @@ from app.infrastructure.models import (
     WaitlistEntry,
     appointment_services,
 )
+from app.infrastructure.media_storage import public_media_url
 
 
 def public_user(user: User) -> dict:
@@ -23,7 +24,7 @@ def public_user(user: User) -> dict:
         "email": user.email,
         'phone': user.phone,
         'role': user.role,
-        'photo': user.photo,
+        'photo': public_media_url(user.photo),
     }
 
 
@@ -96,6 +97,7 @@ def create_notification(db: Session, user_id: int, kind: str, message: str) -> N
     from app.infrastructure.models import Notification
 
     db.add(Notification(user_id=user_id, type=kind, message=message, read=False))
+    db.info.setdefault("pending_push_notifications", []).append((user_id, kind, message))
 
 
 def time_overlaps(start: time, duration: int, other_start: time, other_duration: int) -> bool:

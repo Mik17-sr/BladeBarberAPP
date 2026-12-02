@@ -6,6 +6,13 @@
     <string name="user">Utente</string>
     <string name="open_menu">Apri menu</string>
     <string name="notifications">Notifiche</string>
+    <string name="push_channel_id">bladebarber_updates</string>
+    <string name="push_channel_name">Avvisi BladeBarber</string>
+    <string name="push_channel_description">Aggiornamenti su appuntamenti e account.</string>
+    <string name="firebase_config_missing">Firebase non è configurato nell\'app.</string>
+    <string name="push_registration_error">Impossibile attivare le notifiche del telefono: %1$s</string>
+    <string name="push_unregister_error">Impossibile scollegare questo dispositivo dalle notifiche.</string>
+    <string name="push_permission_denied">Consenti le notifiche di BladeBarber nelle impostazioni del telefono.</string>
     <string name="schedule">Agenda</string>
     <string name="logout">Esci</string>
     <string name="cancel">Annulla</string>

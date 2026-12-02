@@ -66,7 +66,12 @@ fun PostImage(path: String) {
     ) {
         value = withContext(Dispatchers.IO) {
             try {
-                val connection: URLConnection = URL(BuildConfig.API_BASE_URL + path).openConnection()
+                val imageUrl = if (path.startsWith("http://") || path.startsWith("https://")) {
+                    path
+                } else {
+                    BuildConfig.API_BASE_URL + path
+                }
+                val connection: URLConnection = URL(imageUrl).openConnection()
                 connection.connectTimeout = 5_000
                 connection.readTimeout = 8_000
                 connection.getInputStream().use { stream ->
